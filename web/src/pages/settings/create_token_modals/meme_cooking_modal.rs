@@ -442,7 +442,7 @@ where
                                                     tx_details.final_execution_outcome
                                                 {
                                                     let tx_hash =
-                                                        outcome.final_outcome.transaction.hash;
+                                                        outcome.final_outcome.transaction.id();
                                                     match outcome.final_outcome.status {
                                                         FinalExecutionStatus::SuccessValue(_) => {
                                                             log::info!(

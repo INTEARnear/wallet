@@ -328,7 +328,7 @@ where
                             match rx.await {
                                 Ok(Ok(tx_details)) => {
                                     if let Some(outcome) = tx_details.final_execution_outcome {
-                                        let tx_hash = outcome.final_outcome.transaction.hash;
+                                        let tx_hash = outcome.final_outcome.transaction.id();
                                         match outcome.final_outcome.status {
                                             FinalExecutionStatus::SuccessValue(_) => {
                                                 log::info!(
@@ -412,7 +412,7 @@ where
             match rx.await {
                 Ok(Ok(tx_details)) => {
                     if let Some(outcome) = tx_details.final_execution_outcome {
-                        let tx_hash = outcome.final_outcome.transaction.hash;
+                        let tx_hash = outcome.final_outcome.transaction.id();
                         match outcome.final_outcome.status {
                             FinalExecutionStatus::SuccessValue(_) => {
                                 log::info!("Token contract deployed successfully: {tx_hash}");

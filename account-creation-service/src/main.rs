@@ -940,7 +940,7 @@ async fn create_account(
                             success: true,
                             message: format!(
                                 "Account created successfully in transaction {}",
-                                outcome.transaction.hash
+                                outcome.transaction.id()
                             ),
                         }))
                     }

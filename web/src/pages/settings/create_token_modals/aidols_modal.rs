@@ -236,7 +236,7 @@ where
                                                             let tx_hash = outcome
                                                                 .final_outcome
                                                                 .transaction
-                                                                .hash;
+                                                                .id();
                                                             match outcome.final_outcome.status {
                                                                 FinalExecutionStatus::SuccessValue(_) => {
                                                                     log::info!("Aidols launch successful: {tx_hash}");

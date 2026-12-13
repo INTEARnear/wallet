@@ -1275,14 +1275,7 @@ mod live_rpc_tests {
         let outcome = details
             .final_execution_outcome
             .expect("finalized transaction should include an execution outcome");
-        assert!(
-            !outcome
-                .final_outcome
-                .transaction
-                .signer_id
-                .as_str()
-                .is_empty()
-        );
+        assert_eq!(outcome.final_outcome.transaction.id(), tx_hash);
     }
 
     /// An RPC with `INTEAR_batch_query` that no longer has the block answers the batch with an

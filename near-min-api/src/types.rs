@@ -39,12 +39,8 @@ use serde_with::serde_as;
 pub type MerkleHash = CryptoHash;
 /// Validator identifier in current group.
 pub type ValidatorId = u64;
-/// Mask which validators participated in multi sign.
-pub type ValidatorMask = Vec<bool>;
 /// StorageUsage is used to count the amount of storage used by a contract.
 pub type StorageUsage = u64;
-/// StorageUsageChange is used to count the storage usage within a single contract call.
-pub type StorageUsageChange = i64;
 /// Nonce for transactions.
 pub type Nonce = u64;
 /// Nonce index for gas keys.
@@ -130,9 +126,6 @@ pub type NumShards = u64;
 pub type NumSeats = u64;
 /// Block height delta that measures the difference between `BlockHeight`s.
 pub type BlockHeightDelta = u64;
-
-pub type ReceiptIndex = usize;
-pub type PromiseId = Vec<ReceiptIndex>;
 
 pub type ProtocolVersion = u32;
 
@@ -475,6 +468,8 @@ pub enum StateChangeCause {
     BandwidthSchedulerStateUpdate,
     /// Persist compilation attempts independently of receipt success or cache eviction.
     ContractCompilationStatusUpdate,
+    /// Processing of an external contract call, by the unique id of its copy.
+    ExternalCallProcessing { transaction_id: CryptoHash },
 }
 
 /// This represents the committed changes in the Trie with a change cause.
@@ -2074,7 +2069,8 @@ impl BorshSerialize for Account {
 )]
 pub struct AccessKey {
     /// Nonce for this access key, used for tx nonce generation. When access key is created, nonce
-    /// is set to `(block_height - 1) * 1e6` to avoid tx hash collision on access key re-creation.
+    /// is set to `block_height * 1e6 - 1` (`(block_height - 1) * 1e6` before protocol version 89)
+    /// to avoid tx hash collision on access key re-creation.
     /// See <https://github.com/near/nearcore/issues/3779> for more details.
     pub nonce: Nonce,
 
@@ -2303,6 +2299,7 @@ pub enum GlobalContractCodeIdentifier {
     Debug,
     Hash,
 )]
+#[serde(transparent)]
 pub struct YieldId(pub CryptoHash);
 
 /// Error returned in the ExecutionOutcome in case of failure
@@ -2349,6 +2346,10 @@ pub enum RuntimeError {
     StorageError(StorageError),
     /// The incoming receipt didn't pass the validation, it's likely a malicious behavior.
     ReceiptValidationError(ReceiptValidationError),
+    /// An invariant of the execution was broken, e.g. by a receipt that honest execution never
+    /// produces. Unlike `StorageError::StorageInconsistentState`, it does not mean that the
+    /// storage is corrupted. The message is for debugging purposes only.
+    ExecutionInvariantBroken(String),
     /// Error when accessing validator information. Happens inside epoch manager.
     ValidatorError(EpochError),
     /// An external contract call was run on a trie that doesn't record the storage proof, so
@@ -2748,6 +2749,12 @@ pub enum ActionsValidationError {
     TransferToUniversalAccountNotAllowed {
         account_id: AccountId,
     },
+    /// The `AddKey` actions in one receipt add more gas key nonces in total than
+    /// allowed.
+    TotalNumberOfGasKeyNoncesAddedExceeded {
+        number_of_nonces: u64,
+        limit: u64,
+    },
 }
 
 /// Describes the error for validating a receipt.
@@ -2774,6 +2781,12 @@ pub enum ReceiptValidationError {
     ReceiptSizeExceeded { size: u64, limit: u64 },
     /// The `refund_to` of an ActionReceipt is not valid.
     InvalidRefundTo { account_id: String },
+    /// A `PromiseYield` receipt must have exactly one input data dependency.
+    InvalidPromiseYieldInputDataCount {
+        number_of_input_data_dependencies: u64,
+    },
+    /// The same input data id is listed more than once in an ActionReceipt.
+    DuplicateInputDataId { data_id: CryptoHash },
 }
 
 impl Display for ReceiptValidationError {
@@ -2831,6 +2844,20 @@ impl Display for ReceiptValidationError {
                     f,
                     "The refund_to `{}` of an ActionReceipt is not valid.",
                     account_id
+                )
+            }
+            ReceiptValidationError::InvalidPromiseYieldInputDataCount {
+                number_of_input_data_dependencies,
+            } => write!(
+                f,
+                "A PromiseYield receipt must have exactly one input data dependency, got {}",
+                number_of_input_data_dependencies
+            ),
+            ReceiptValidationError::DuplicateInputDataId { data_id } => {
+                write!(
+                    f,
+                    "The input data id {} is listed more than once in an ActionReceipt",
+                    data_id
                 )
             }
         }
@@ -3039,6 +3066,15 @@ impl Display for ActionsValidationError {
                 f,
                 "transfers to the universal account {account_id} are not allowed yet"
             ),
+            ActionsValidationError::TotalNumberOfGasKeyNoncesAddedExceeded {
+                number_of_nonces,
+                limit,
+            } => {
+                write!(
+                    f,
+                    "the actions in this receipt add {number_of_nonces} gas key nonces in total but at most {limit} is allowed",
+                )
+            }
         }
     }
 }
@@ -3202,6 +3238,9 @@ pub enum ActionErrorKind {
     /// A `FunctionCall` action called the method reserved for external contract calls.
     /// That method only runs in an external call or a view call.
     ReservedMethodName { method_name: String },
+    /// The actions in the receipt removed more gas key nonces than
+    /// `max_gas_key_nonces_removed_per_receipt` allows.
+    TotalNumberOfGasKeyNoncesRemovedExceeded { number_of_nonces: u64, limit: u64 },
 }
 
 impl From<ActionErrorKind> for ActionError {
@@ -3706,6 +3745,14 @@ impl Display for ActionErrorKind {
                 f,
                 "Method {:?} is reserved for external contract calls and can't be called by a FunctionCall action",
                 method_name
+            ),
+            ActionErrorKind::TotalNumberOfGasKeyNoncesRemovedExceeded {
+                number_of_nonces,
+                limit,
+            } => write!(
+                f,
+                "Receipt removed {} gas key nonces but at most {} is allowed",
+                number_of_nonces, limit
             ),
         }
     }
@@ -5123,10 +5170,10 @@ pub struct AccountView {
     /// `UniversalStateInit` arrives. Omitted for initialized accounts.
     #[serde(default, skip_serializing_if = "AccountState::is_initialized")]
     pub state: AccountState,
-    /// The nonce an uninitialized account's own transactions must use, present
-    /// only while it is uninitialized. A self-signed state init is the one
-    /// transaction such an account can send, and this is the only way for a
-    /// client to learn the nonce it must carry: there is no access key to query.
+    /// The account's current bootstrap nonce, present only while it is
+    /// uninitialized. A self-signed state init, the one transaction such an
+    /// account can send, must use exactly `bootstrap_nonce + 1`. This is the
+    /// only way for a client to learn it: there is no access key to query.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bootstrap_nonce: Option<Nonce>,
 }
@@ -5390,12 +5437,6 @@ impl<A, B> From<Result<A, B>> for ResultOrError<A, B> {
 }
 
 #[derive(Serialize, Deserialize, Debug, PartialEq, Eq, Clone)]
-pub struct QueryError {
-    pub error: String,
-    pub logs: Vec<String>,
-}
-
-#[derive(Serialize, Deserialize, Debug, PartialEq, Eq, Clone)]
 pub struct AccessKeyInfoView {
     pub public_key: PublicKeyHandle,
     pub access_key: AccessKeyView,
@@ -5636,18 +5677,6 @@ pub struct StateSyncStatusView {
 }
 
 #[derive(Serialize, Deserialize, Debug, PartialEq, Eq)]
-pub struct ShardSyncDownloadView {
-    pub downloads: Vec<DownloadStatusView>,
-    pub status: String,
-}
-
-#[derive(Serialize, Deserialize, Debug, PartialEq, Eq)]
-pub struct DownloadStatusView {
-    pub error: bool,
-    pub done: bool,
-}
-
-#[derive(Serialize, Deserialize, Debug, PartialEq, Eq)]
 pub struct CatchupStatusView {
     // This is the first block of the epoch that we are catching up
     pub sync_block_hash: CryptoHash,
@@ -5694,14 +5723,6 @@ impl PartElapsedTimeView {
             elapsed_ms,
         }
     }
-}
-
-#[derive(Serialize, Deserialize, Debug)]
-pub struct BlockByChunksView {
-    pub height: BlockHeight,
-    pub hash: CryptoHash,
-    pub block_status: String,
-    pub chunk_status: String,
 }
 
 #[derive(Serialize, Deserialize, Debug)]
@@ -6035,26 +6056,196 @@ pub struct BlockView {
 pub struct ChunkView {
     pub author: AccountId,
     pub header: ChunkHeaderView,
-    pub transactions: Vec<TransactionEnvelopeView>,
+    pub transactions: Vec<ChunkTransactionView>,
     pub receipts: Vec<ReceiptView>,
 }
 
+/// First byte of the borsh encoding of an external call, which tells it apart from the
+/// signed transactions.
+const ECC_ESCAPE_BYTE: u8 = 0xFF;
+
 #[serde_as]
-#[derive(Debug, PartialEq, Eq, Clone, Serialize, Deserialize)]
+#[derive(BorshSerialize, BorshDeserialize, Debug, PartialEq, Eq, Clone, Serialize, Deserialize)]
 pub struct EccTransactionView {
     pub contract_id: AccountId,
     #[serde_as(as = "Base64")]
     pub payload: Vec<u8>,
-    pub hash: CryptoHash,
+    /// The unique id of this copy of the call, its outcome id.
+    pub transaction_id: CryptoHash,
+    /// The universal account state init this copy of the call carries.
+    #[serde_as(as = "Option<Base64>")]
+    pub state_init: Option<Vec<u8>>,
 }
 
-/// A transaction in a chunk. Untagged so that a signed transaction keeps the JSON shape it
-/// always had.
-#[derive(Debug, PartialEq, Eq, Clone, Serialize, Deserialize)]
+/// Reads transaction views written before they carried `kind`, as signed transactions.
+#[derive(Deserialize)]
 #[serde(untagged)]
-pub enum TransactionEnvelopeView {
+enum BackwardCompatibleTransactionEnvelopeView {
+    Tagged(TaggedTransactionEnvelopeView),
     Signed(SignedTransactionView),
+}
+
+#[derive(Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+enum TaggedTransactionEnvelopeView {
+    Signed(SignedTransactionView),
+    ExternalCall(EccTransactionView),
+}
+
+/// A transaction of either kind, in a chunk, a tx status result or an indexer message.
+#[derive(Debug, PartialEq, Eq, Clone, Serialize, Deserialize)]
+#[serde(tag = "kind", from = "BackwardCompatibleTransactionEnvelopeView")]
+pub enum TransactionEnvelopeView {
+    #[serde(rename = "signed")]
+    Signed(SignedTransactionView),
+    #[serde(rename = "external_call")]
     Unsigned(EccTransactionView),
+}
+
+impl From<BackwardCompatibleTransactionEnvelopeView> for TransactionEnvelopeView {
+    fn from(view: BackwardCompatibleTransactionEnvelopeView) -> Self {
+        match view {
+            BackwardCompatibleTransactionEnvelopeView::Tagged(
+                TaggedTransactionEnvelopeView::Signed(tx),
+            )
+            | BackwardCompatibleTransactionEnvelopeView::Signed(tx) => Self::Signed(tx),
+            BackwardCompatibleTransactionEnvelopeView::Tagged(
+                TaggedTransactionEnvelopeView::ExternalCall(tx),
+            ) => Self::Unsigned(tx),
+        }
+    }
+}
+
+impl From<SignedTransactionView> for TransactionEnvelopeView {
+    fn from(tx: SignedTransactionView) -> Self {
+        Self::Signed(tx)
+    }
+}
+
+impl TransactionEnvelopeView {
+    /// The id of the transaction's outcome. A signed transaction's is its hash, and an external
+    /// call's is the unique id of its copy.
+    pub fn id(&self) -> CryptoHash {
+        match self {
+            Self::Signed(tx) => tx.hash,
+            Self::Unsigned(tx) => tx.transaction_id,
+        }
+    }
+
+    pub fn as_signed(&self) -> Option<&SignedTransactionView> {
+        match self {
+            Self::Signed(tx) => Some(tx),
+            Self::Unsigned(_) => None,
+        }
+    }
+}
+
+/// An external call as a chunk holds it. Its unique id is unknown in a chunk that no block on the
+/// canonical chain includes.
+#[serde_as]
+#[derive(Debug, PartialEq, Eq, Clone, Serialize, Deserialize)]
+pub struct ChunkEccTransactionView {
+    pub contract_id: AccountId,
+    #[serde_as(as = "Base64")]
+    pub payload: Vec<u8>,
+    /// The unique id of this copy of the call, its outcome id. `None` when no block on the
+    /// canonical chain includes the chunk.
+    pub transaction_id: Option<CryptoHash>,
+    /// The universal account state init the call carries.
+    #[serde_as(as = "Option<Base64>")]
+    pub state_init: Option<Vec<u8>>,
+}
+
+/// Reads chunk transactions from nodes that write them without `kind`, as signed transactions.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum BackwardCompatibleChunkTransactionView {
+    Tagged(TaggedChunkTransactionView),
+    Signed(SignedTransactionView),
+}
+
+#[derive(Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+enum TaggedChunkTransactionView {
+    Signed(SignedTransactionView),
+    ExternalCall(ChunkEccTransactionView),
+}
+
+/// A transaction as a chunk holds it, written like a `TransactionEnvelopeView`.
+#[derive(Debug, PartialEq, Eq, Clone, Serialize, Deserialize)]
+#[serde(tag = "kind", from = "BackwardCompatibleChunkTransactionView")]
+pub enum ChunkTransactionView {
+    #[serde(rename = "signed")]
+    Signed(SignedTransactionView),
+    #[serde(rename = "external_call")]
+    Unsigned(ChunkEccTransactionView),
+}
+
+impl From<BackwardCompatibleChunkTransactionView> for ChunkTransactionView {
+    fn from(view: BackwardCompatibleChunkTransactionView) -> Self {
+        match view {
+            BackwardCompatibleChunkTransactionView::Tagged(TaggedChunkTransactionView::Signed(
+                tx,
+            ))
+            | BackwardCompatibleChunkTransactionView::Signed(tx) => Self::Signed(tx),
+            BackwardCompatibleChunkTransactionView::Tagged(
+                TaggedChunkTransactionView::ExternalCall(tx),
+            ) => Self::Unsigned(tx),
+        }
+    }
+}
+
+impl ChunkTransactionView {
+    /// The id of the transaction's outcome, `None` for an external call without a unique id.
+    pub fn id(&self) -> Option<CryptoHash> {
+        match self {
+            Self::Signed(tx) => Some(tx.hash),
+            Self::Unsigned(tx) => tx.transaction_id,
+        }
+    }
+
+    /// The transaction's view outside a chunk, where an external call takes `transaction_id`, its
+    /// outcome's id, as its unique id.
+    pub fn into_transaction_view(self, transaction_id: CryptoHash) -> TransactionEnvelopeView {
+        match self {
+            Self::Signed(tx) => TransactionEnvelopeView::Signed(tx),
+            Self::Unsigned(tx) => TransactionEnvelopeView::Unsigned(EccTransactionView {
+                contract_id: tx.contract_id,
+                payload: tx.payload,
+                transaction_id,
+                state_init: tx.state_init,
+            }),
+        }
+    }
+}
+
+/// A signed transaction keeps the bytes of its `SignedTransactionView`, which never start with
+/// the escape byte an external call's view starts with.
+impl BorshSerialize for TransactionEnvelopeView {
+    fn serialize<W: Write>(&self, writer: &mut W) -> io::Result<()> {
+        match self {
+            Self::Signed(tx) => BorshSerialize::serialize(tx, writer),
+            Self::Unsigned(tx) => {
+                BorshSerialize::serialize(&ECC_ESCAPE_BYTE, writer)?;
+                BorshSerialize::serialize(tx, writer)
+            }
+        }
+    }
+}
+
+impl BorshDeserialize for TransactionEnvelopeView {
+    fn deserialize_reader<R: Read>(reader: &mut R) -> io::Result<Self> {
+        let prefix = [u8::deserialize_reader(reader)?];
+        if prefix[0] == ECC_ESCAPE_BYTE {
+            return Ok(Self::Unsigned(EccTransactionView::deserialize_reader(
+                reader,
+            )?));
+        }
+        let mut reader = prefix.chain(reader);
+        Ok(Self::Signed(SignedTransactionView::deserialize_reader(
+            &mut reader,
+        )?))
+    }
 }
 
 #[derive(Deserialize)]
@@ -6717,13 +6908,6 @@ impl fmt::Debug for FinalExecutionStatus {
     }
 }
 
-#[derive(BorshSerialize, BorshDeserialize, Debug, PartialEq, Clone, Serialize, Deserialize)]
-pub enum ServerError {
-    TxExecutionError(TxExecutionError),
-    Timeout,
-    Closed,
-}
-
 #[serde_as]
 #[derive(BorshSerialize, BorshDeserialize, Serialize, Deserialize, PartialEq, Clone)]
 pub enum ExecutionStatusView {
@@ -6921,9 +7105,9 @@ pub struct FinalExecutionOutcomeView {
     /// FinalExecutionStatus::Failure - the result of the first leaf receipt_id
     /// FinalExecutionStatus::SuccessValue - the result of the first leaf receipt_id
     pub status: FinalExecutionStatus,
-    /// Signed Transaction
-    pub transaction: SignedTransactionView,
-    /// The execution outcome of the signed transaction.
+    /// The transaction, signed or an external call.
+    pub transaction: TransactionEnvelopeView,
+    /// The execution outcome of the transaction.
     pub transaction_outcome: ExecutionOutcomeWithIdView,
     /// The execution outcome of receipts.
     pub receipts_outcome: Vec<ExecutionOutcomeWithIdView>,
@@ -7063,9 +7247,12 @@ pub enum ReceiptEnumView {
         is_promise_yield: bool,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         refund_to: Option<AccountId>,
-        /// What authorized the chain, absent in views written before external calls
+        /// What authorized the chain, absent if the receipt doesn't record it
         #[serde(default, skip_serializing_if = "Option::is_none")]
         authorization_context: Option<AuthorizationContext>,
+        /// The protocol version the receipt was created at, absent if the receipt doesn't record it
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        creation_protocol_version: Option<ProtocolVersion>,
     },
     Data {
         data_id: CryptoHash,
@@ -7316,6 +7503,7 @@ pub enum StateChangeCauseView {
     Migration,
     BandwidthSchedulerStateUpdate,
     ContractCompilationStatusUpdate,
+    ExternalCallProcessing { transaction_id: CryptoHash },
 }
 
 impl From<StateChangeCause> for StateChangeCauseView {
@@ -7345,6 +7533,9 @@ impl From<StateChangeCause> for StateChangeCauseView {
             StateChangeCause::BandwidthSchedulerStateUpdate => Self::BandwidthSchedulerStateUpdate,
             StateChangeCause::ContractCompilationStatusUpdate => {
                 Self::ContractCompilationStatusUpdate
+            }
+            StateChangeCause::ExternalCallProcessing { transaction_id } => {
+                Self::ExternalCallProcessing { transaction_id }
             }
         }
     }
@@ -8384,6 +8575,14 @@ pub enum RpcQueryError {
         block_height: BlockHeight,
         block_hash: CryptoHash,
     },
+    #[error("The contract refused the external call: {error:?}")]
+    ExternalCallRefused {
+        error: Box<TxExecutionError>,
+        /// The logs of the contract's run. Empty for a call refused before its run.
+        logs: Vec<String>,
+        block_height: BlockHeight,
+        block_hash: CryptoHash,
+    },
     #[error(
         "Global contract code with identifier {identifier:?} has never been observed on the node"
     )]
@@ -8620,6 +8819,14 @@ impl From<std::convert::Infallible> for RpcError {
     fn from(_: std::convert::Infallible) -> Self {
         unsafe { core::hint::unreachable_unchecked() }
     }
+}
+
+/// A general Server Error
+#[derive(Serialize, Deserialize, Debug, PartialEq, Clone)]
+pub enum ServerError {
+    TxExecutionError(TxExecutionError),
+    Timeout,
+    Closed,
 }
 
 impl fmt::Display for ServerError {

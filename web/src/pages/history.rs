@@ -564,7 +564,7 @@ fn TransactionRow(tx: Arc<HistoryTransaction>) -> impl IntoView {
         .transaction
         .final_execution_outcome
         .as_ref()
-        .map(|t| t.final_outcome.transaction.hash);
+        .map(|t| t.final_outcome.transaction.id());
     let content = view! {
         <div class="flex flex-col gap-1">
             <div class="text-white font-medium text-lg md:text-xl transition-all duration-100">
@@ -748,7 +748,12 @@ pub(crate) fn display_transaction(
         );
     }
     if actions.is_empty() {
-        if transaction.final_outcome.transaction.actions.is_empty() {
+        if transaction
+            .final_outcome
+            .transaction
+            .as_signed()
+            .is_some_and(|signed_transaction| signed_transaction.actions.is_empty())
+        {
             view! { <div>{move || TranslationKey::PagesHistoryEmptyTransaction.format(&[])}</div> }
                 .into_any()
         } else {
@@ -805,8 +810,11 @@ fn add_account_actions(
     _actions_config: &mut ActionsConfig,
     _rpc_client: RpcClient,
 ) {
-    for action in transaction.final_outcome.transaction.actions.iter() {
-        let receiver_id = transaction.final_outcome.transaction.receiver_id.clone();
+    let Some(signed_transaction) = transaction.final_outcome.transaction.as_signed() else {
+        return;
+    };
+    for action in signed_transaction.actions.iter() {
+        let receiver_id = signed_transaction.receiver_id.clone();
         match action {
             ActionView::CreateAccount => {
                 actions.push(
@@ -874,10 +882,13 @@ fn add_key_actions(
     _actions_config: &mut ActionsConfig,
     _rpc_client: RpcClient,
 ) {
-    if transaction.final_outcome.transaction.receiver_id != me {
+    let Some(signed_transaction) = transaction.final_outcome.transaction.as_signed() else {
+        return;
+    };
+    if signed_transaction.receiver_id != me {
         return;
     }
-    for action in transaction.final_outcome.transaction.actions.iter() {
+    for action in signed_transaction.actions.iter() {
         match action {
             ActionView::AddKey { access_key, .. } => match &access_key.permission {
                 AccessKeyPermissionView::FullAccess
@@ -1675,7 +1686,7 @@ fn parse_trades(
     exchange_id: &AccountIdRef,
     log: &str,
     me: &AccountIdRef,
-    signer_id: &AccountIdRef,
+    signer_id: Option<&AccountIdRef>,
 ) -> Vec<Trade> {
     let trade =
         |token_in: Token, amount_in: Balance, token_out: Token, amount_out: Balance| Trade {
@@ -1688,7 +1699,7 @@ fn parse_trades(
     match exchange_id.as_str() {
         // Rhea doesn't log who swapped, so only swaps in transactions `me` signed are counted
         "v2.ref-finance.near" => {
-            if signer_id == me
+            if signer_id == Some(me)
                 && let Some(swap) = log.strip_prefix("Swapped ")
                 && let Some((input, output)) = swap
                     .split(',')
@@ -1776,7 +1787,11 @@ fn add_dex_actions(
     actions_config: &mut ActionsConfig,
     rpc_client: RpcClient,
 ) {
-    let signer_id = &transaction.final_outcome.transaction.signer_id;
+    let signer_id = transaction
+        .final_outcome
+        .transaction
+        .as_signed()
+        .map(|signed_transaction| signed_transaction.signer_id.as_ref());
     let mut trades = Vec::<Trade>::new();
     for receipt_outcome in transaction.final_outcome.receipts_outcome.iter() {
         for log in receipt_outcome.outcome.logs.iter() {
@@ -3340,7 +3355,12 @@ fn add_trezu_actions(
     rpc_client: RpcClient,
 ) {
     // Trezu sends proposals and votes as meta transactions relayed by its sponsor
-    if transaction.final_outcome.transaction.signer_id != "sponsor.trezu.near" {
+    if transaction
+        .final_outcome
+        .transaction
+        .as_signed()
+        .is_none_or(|signed_transaction| signed_transaction.signer_id != "sponsor.trezu.near")
+    {
         return;
     }
     for receipt in transaction.receipts.iter() {

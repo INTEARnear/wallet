@@ -446,6 +446,8 @@ fn format_tx_error(error: &near_min_api::Error) -> String {
                                                 format!("Account {account_id} is not initialized yet"),
                                             ActionErrorKind::ReservedMethodName { method_name } =>
                                                 format!("Method {method_name} is reserved for external contract calls"),
+                                            ActionErrorKind::TotalNumberOfGasKeyNoncesRemovedExceeded { number_of_nonces, limit } =>
+                                                format!("Receipt removed {number_of_nonces} gas key nonces but at most {limit} is allowed"),
                                         }),
                                         TxExecutionError::InvalidTxError(e) => match e {
                                             InvalidTxError::InvalidAccessKeyError(access_key_error) =>

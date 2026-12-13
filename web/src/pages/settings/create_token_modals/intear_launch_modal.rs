@@ -369,7 +369,7 @@ where
                         return;
                     };
 
-                    let tx_hash = outcome.final_outcome.transaction.hash;
+                    let tx_hash = outcome.final_outcome.transaction.id();
                     let any_receipt_failed =
                         outcome
                             .final_outcome

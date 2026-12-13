@@ -1,5 +1,5 @@
 diff --git a/Cargo.lock b/Cargo.lock
-index e14c9fc..6a676d6 100644
+index cc52d11..4508ba5 100644
 --- a/Cargo.lock
 +++ b/Cargo.lock
 @@ -47,30 +47,6 @@ version = "1.1.0"
@@ -86,7 +86,7 @@ index e14c9fc..6a676d6 100644
  ]
  
  [[package]]
-@@ -231,6 +228,12 @@ version = "0.4.0"
+@@ -232,6 +229,12 @@ version = "0.4.0"
  source = "registry+https://github.com/rust-lang/crates.io-index"
  checksum = "771fe0050b883fcc3ea2359b1a96bcfbc090b7116eae7c3c512c7a083fdf23d3"
  
@@ -99,7 +99,7 @@ index e14c9fc..6a676d6 100644
  [[package]]
  name = "byteorder"
  version = "1.4.3"
-@@ -250,8 +253,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
+@@ -257,8 +260,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
  checksum = "7a0dd1ca384932ff3641c8718a02769f1698e7563dc6974ffd03346116310423"
  dependencies = [
   "find-msvc-tools",
@@ -108,7 +108,7 @@ index e14c9fc..6a676d6 100644
   "shlex",
  ]
  
-@@ -329,13 +330,22 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
+@@ -336,13 +337,22 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
  checksum = "afb84c814227b90d6895e01398aee0d8033c00e7466aca416fb6a8e0eb19d8a7"
  
  [[package]]
@@ -137,7 +137,7 @@ index e14c9fc..6a676d6 100644
  
  [[package]]
  name = "cpufeatures"
-@@ -346,6 +356,15 @@ dependencies = [
+@@ -353,6 +363,15 @@ dependencies = [
   "libc",
  ]
  
@@ -153,7 +153,7 @@ index e14c9fc..6a676d6 100644
  [[package]]
  name = "criterion"
  version = "0.7.0"
-@@ -383,6 +402,22 @@ version = "0.2.2"
+@@ -390,6 +409,22 @@ version = "0.2.2"
  source = "registry+https://github.com/rust-lang/crates.io-index"
  checksum = "7a81dae078cea95a014a339291cec439d2f232ebe854a9d672b796c6afafa9b7"
  
@@ -176,7 +176,7 @@ index e14c9fc..6a676d6 100644
  [[package]]
  name = "crypto-common"
  version = "0.1.3"
-@@ -393,6 +428,27 @@ dependencies = [
+@@ -400,6 +435,27 @@ dependencies = [
   "typenum",
  ]
  
@@ -204,7 +204,7 @@ index e14c9fc..6a676d6 100644
  [[package]]
  name = "curve25519-dalek"
  version = "4.1.3"
-@@ -400,11 +456,11 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
+@@ -407,11 +463,11 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
  checksum = "97fb8b7c4503de7d6ae7b42ab72a5a59857b4c937ec27a3d4539dba95b5ab2be"
  dependencies = [
   "cfg-if",
@@ -219,7 +219,7 @@ index e14c9fc..6a676d6 100644
   "rustc_version",
   "subtle",
   "zeroize",
-@@ -421,6 +477,16 @@ dependencies = [
+@@ -428,6 +484,16 @@ dependencies = [
   "syn 2.0.106",
  ]
  
@@ -236,7 +236,7 @@ index e14c9fc..6a676d6 100644
  [[package]]
  name = "derive_more"
  version = "2.0.1"
-@@ -447,16 +513,22 @@ version = "0.10.7"
+@@ -454,16 +520,22 @@ version = "0.10.7"
  source = "registry+https://github.com/rust-lang/crates.io-index"
  checksum = "9ed9a281f7bc9b7576e61468ba615a66a5c8cfdff42420a70aa82701a3b1e292"
  dependencies = [
@@ -264,7 +264,7 @@ index e14c9fc..6a676d6 100644
  
  [[package]]
  name = "dyn-clone"
-@@ -464,13 +536,28 @@ version = "1.0.19"
+@@ -471,13 +543,28 @@ version = "1.0.19"
  source = "registry+https://github.com/rust-lang/crates.io-index"
  checksum = "1c7a8fb8a9fbf66c1f703fe16184d10ca0ee9d23be5b4436400408ba54a95005"
  
@@ -294,7 +294,7 @@ index e14c9fc..6a676d6 100644
  ]
  
  [[package]]
-@@ -481,8 +568,8 @@ checksum = "70e796c081cee67dc755e1a36a0a172b897fab85fc3f6bc48307991f64e4eca9"
+@@ -488,8 +575,8 @@ checksum = "70e796c081cee67dc755e1a36a0a172b897fab85fc3f6bc48307991f64e4eca9"
  dependencies = [
   "curve25519-dalek",
   "ed25519",
@@ -305,7 +305,7 @@ index e14c9fc..6a676d6 100644
   "subtle",
  ]
  
-@@ -492,6 +579,26 @@ version = "1.6.1"
+@@ -499,6 +586,26 @@ version = "1.6.1"
  source = "registry+https://github.com/rust-lang/crates.io-index"
  checksum = "e78d4f1cc4ae33bbfc157ed5d5a5ef3bc29227303d595861deb238fcec4e9457"
  
@@ -332,7 +332,7 @@ index e14c9fc..6a676d6 100644
  [[package]]
  name = "equivalent"
  version = "1.0.2"
-@@ -514,6 +621,16 @@ version = "2.2.0"
+@@ -521,6 +628,16 @@ version = "2.2.0"
  source = "registry+https://github.com/rust-lang/crates.io-index"
  checksum = "486f806e73c5707928240ddc295403b1b93c96a02038563881c4a2fd84b81ac4"
  
@@ -349,7 +349,7 @@ index e14c9fc..6a676d6 100644
  [[package]]
  name = "fiat-crypto"
  version = "0.2.5"
-@@ -535,12 +652,6 @@ dependencies = [
+@@ -542,12 +659,6 @@ dependencies = [
   "static_assertions",
  ]
  
@@ -362,7 +362,7 @@ index e14c9fc..6a676d6 100644
  [[package]]
  name = "generic-array"
  version = "0.14.9"
-@@ -574,12 +685,37 @@ dependencies = [
+@@ -581,12 +692,37 @@ dependencies = [
   "windows-targets",
  ]
  
@@ -400,7 +400,7 @@ index e14c9fc..6a676d6 100644
  [[package]]
  name = "half"
  version = "1.8.2"
-@@ -620,6 +756,27 @@ dependencies = [
+@@ -627,6 +763,27 @@ dependencies = [
   "proc-macro-hack",
  ]
  
@@ -428,7 +428,7 @@ index e14c9fc..6a676d6 100644
  [[package]]
  name = "indexmap"
  version = "2.14.0"
-@@ -652,12 +809,13 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
+@@ -659,12 +816,13 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
  checksum = "49f1f14873335454500d59611f1cf4a4b0f786f9ac11f4312a78e4cf2566695b"
  
  [[package]]
@@ -446,7 +446,7 @@ index e14c9fc..6a676d6 100644
  ]
  
  [[package]]
-@@ -666,13 +824,37 @@ version = "0.2.1"
+@@ -673,13 +831,37 @@ version = "0.2.1"
  source = "registry+https://github.com/rust-lang/crates.io-index"
  checksum = "41ee439ee368ba4a77ac70d04f14015415af8600d6c894dc1f11bd79758c57d5"
  
@@ -485,7 +485,7 @@ index e14c9fc..6a676d6 100644
  ]
  
  [[package]]
-@@ -708,6 +890,32 @@ dependencies = [
+@@ -715,6 +897,32 @@ dependencies = [
   "adler2",
  ]
  
@@ -518,15 +518,15 @@ index e14c9fc..6a676d6 100644
  [[package]]
  name = "near-account-id"
  version = "3.0.0"
-@@ -734,7 +942,6 @@ dependencies = [
+@@ -741,7 +949,6 @@ dependencies = [
  name = "near-crypto"
- version = "0.38.0"
+ version = "0.39.1"
  dependencies = [
 - "aws-lc-rs",
   "blake2",
   "bolero",
   "borsh",
-@@ -743,8 +950,11 @@ dependencies = [
+@@ -750,8 +957,11 @@ dependencies = [
   "curve25519-dalek",
   "derive_more",
   "ed25519-dalek",
@@ -538,7 +538,7 @@ index e14c9fc..6a676d6 100644
   "near-account-id",
   "near-config-utils",
   "near-schema-checker-lib",
-@@ -752,10 +962,9 @@ dependencies = [
+@@ -759,10 +969,9 @@ dependencies = [
   "primitive-types",
   "rand",
   "schemars",
@@ -550,19 +550,7 @@ index e14c9fc..6a676d6 100644
   "sha3",
   "subtle",
   "tempfile",
-@@ -819,9 +1028,9 @@ dependencies = [
- 
- [[package]]
- name = "once_cell"
--version = "1.19.0"
-+version = "1.21.4"
- source = "registry+https://github.com/rust-lang/crates.io-index"
--checksum = "3fdb12b2476b595f9358c5161aa467c2438859caa136dec86c26fdd2efe17b92"
-+checksum = "9f7c3e4beb33f85d45ae3e3a1792185706c8e16d043238c593331cc7cd313b50"
- 
- [[package]]
- name = "oorandom"
-@@ -836,10 +1045,14 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
+@@ -843,10 +1052,14 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
  checksum = "3b3cff922bd51709b605d9ead9aa71031d81447142d828eb4a6eba76fe619f9b"
  
  [[package]]
@@ -580,7 +568,7 @@ index e14c9fc..6a676d6 100644
  
  [[package]]
  name = "ppv-lite86"
-@@ -853,6 +1066,33 @@ version = "0.3.0"
+@@ -860,6 +1073,33 @@ version = "0.3.0"
  source = "registry+https://github.com/rust-lang/crates.io-index"
  checksum = "c6fa0831dd7cc608c38a5e323422a0077678fa5744aa2be4ad91c4ece8eec8d5"
  
@@ -614,7 +602,7 @@ index e14c9fc..6a676d6 100644
  [[package]]
  name = "primitive-types"
  version = "0.10.1"
-@@ -906,6 +1146,12 @@ dependencies = [
+@@ -913,6 +1153,12 @@ dependencies = [
   "proc-macro2",
  ]
  
@@ -627,7 +615,7 @@ index e14c9fc..6a676d6 100644
  [[package]]
  name = "rand"
  version = "0.8.5"
-@@ -914,7 +1160,7 @@ checksum = "34af8d1a0e25924bc5b7c43c079c942339d8f0a8b57c39049bef581b46327404"
+@@ -921,7 +1167,7 @@ checksum = "34af8d1a0e25924bc5b7c43c079c942339d8f0a8b57c39049bef581b46327404"
  dependencies = [
   "libc",
   "rand_chacha",
@@ -636,7 +624,7 @@ index e14c9fc..6a676d6 100644
  ]
  
  [[package]]
-@@ -924,7 +1170,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
+@@ -931,7 +1177,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
  checksum = "e6c10a63a0fa32252be49d21e7709d4d4baf8d231c2dbce1eaa8141b9b127d88"
  dependencies = [
   "ppv-lite86",
@@ -645,7 +633,7 @@ index e14c9fc..6a676d6 100644
  ]
  
  [[package]]
-@@ -936,6 +1182,12 @@ dependencies = [
+@@ -943,6 +1189,12 @@ dependencies = [
   "getrandom 0.2.15",
  ]
  
@@ -658,7 +646,7 @@ index e14c9fc..6a676d6 100644
  [[package]]
  name = "ref-cast"
  version = "1.0.24"
-@@ -971,6 +1223,16 @@ version = "0.6.28"
+@@ -978,6 +1230,16 @@ version = "0.6.28"
  source = "registry+https://github.com/rust-lang/crates.io-index"
  checksum = "456c603be3e8d448b072f410900c09faf164fbce2d480456f50eea6e25f9c848"
  
@@ -675,7 +663,7 @@ index e14c9fc..6a676d6 100644
  [[package]]
  name = "rustc-demangle"
  version = "0.1.24"
-@@ -999,6 +1261,12 @@ dependencies = [
+@@ -1006,6 +1268,12 @@ dependencies = [
   "windows-sys 0.61.2",
  ]
  
@@ -686,9 +674,9 @@ index e14c9fc..6a676d6 100644
 +checksum = "cf54715a573b99ac80df0bc206da022bcd442c974952c7b9720069370852e21f"
 +
  [[package]]
- name = "ryu"
- version = "1.0.10"
-@@ -1041,22 +1309,17 @@ dependencies = [
+ name = "same-file"
+ version = "1.0.6"
+@@ -1042,22 +1310,17 @@ dependencies = [
  ]
  
  [[package]]
@@ -719,8 +707,8 @@ index e14c9fc..6a676d6 100644
  ]
  
  [[package]]
-@@ -1118,6 +1381,16 @@ dependencies = [
-  "serde",
+@@ -1120,6 +1383,16 @@ dependencies = [
+  "zmij",
  ]
  
 +[[package]]
@@ -736,7 +724,7 @@ index e14c9fc..6a676d6 100644
  [[package]]
  name = "sha2"
  version = "0.10.6"
-@@ -1125,8 +1398,19 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
+@@ -1127,8 +1400,19 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
  checksum = "82e6b795fe2e3b1e845bafcb27aa35405c4d47cdfc92af5fc8d3002f76cebdc0"
  dependencies = [
   "cfg-if",
@@ -758,7 +746,7 @@ index e14c9fc..6a676d6 100644
  ]
  
  [[package]]
-@@ -1135,8 +1419,19 @@ version = "0.10.6"
+@@ -1137,8 +1421,19 @@ version = "0.10.6"
  source = "registry+https://github.com/rust-lang/crates.io-index"
  checksum = "bdf0c33fae925bdc080598b84bc15c55e7b9a4a43b3c704da051f977469691c9"
  dependencies = [
@@ -780,7 +768,7 @@ index e14c9fc..6a676d6 100644
  ]
  
  [[package]]
-@@ -1151,6 +1446,32 @@ version = "2.2.0"
+@@ -1153,6 +1448,32 @@ version = "2.2.0"
  source = "registry+https://github.com/rust-lang/crates.io-index"
  checksum = "77549399552de45a898a580c1b41d445bf730df867cc44e6c0233bbc4b8329de"
  
@@ -813,37 +801,7 @@ index e14c9fc..6a676d6 100644
  [[package]]
  name = "static_assertions"
  version = "1.1.0"
-@@ -1185,6 +1506,17 @@ dependencies = [
-  "unicode-ident",
- ]
- 
-+[[package]]
-+name = "syn"
-+version = "3.0.9"
-+source = "registry+https://github.com/rust-lang/crates.io-index"
-+checksum = "d78c8dee4c7bf0e14673097256fed6142ce9d3b85a408189d07482442145823b"
-+dependencies = [
-+ "proc-macro2",
-+ "quote",
-+ "unicode-ident",
-+]
-+
- [[package]]
- name = "tempfile"
- version = "3.18.0"
-@@ -1290,9 +1622,9 @@ dependencies = [
- 
- [[package]]
- name = "typenum"
--version = "1.15.0"
-+version = "1.20.1"
- source = "registry+https://github.com/rust-lang/crates.io-index"
--checksum = "dcf81ac59edc17cc8697ff311e8f5ef2d99fcbd9817b34cec66f90b6c3dfd987"
-+checksum = "b6f5e870be6c3b371b77fe0ee0bafb859fa4964b4404c27de1d380043c4dda20"
- 
- [[package]]
- name = "uint"
-@@ -1312,12 +1644,6 @@ version = "1.0.5"
+@@ -1325,12 +1646,6 @@ version = "1.0.5"
  source = "registry+https://github.com/rust-lang/crates.io-index"
  checksum = "6ceab39d59e4c9499d4e5a8ee0e2735b891bb7308ac83dfb4e80cad195c9f6f3"
  
@@ -856,7 +814,7 @@ index e14c9fc..6a676d6 100644
  [[package]]
  name = "version_check"
  version = "0.9.4"
-@@ -1350,6 +1676,50 @@ dependencies = [
+@@ -1363,6 +1678,50 @@ dependencies = [
   "wit-bindgen-rt",
  ]
  
@@ -907,7 +865,7 @@ index e14c9fc..6a676d6 100644
  [[package]]
  name = "winapi"
  version = "0.3.9"
-@@ -1496,6 +1866,18 @@ dependencies = [
+@@ -1509,6 +1868,18 @@ dependencies = [
   "bitflags",
  ]
  
@@ -927,7 +885,7 @@ index e14c9fc..6a676d6 100644
  name = "zeroize"
  version = "1.8.2"
 diff --git a/Cargo.toml b/Cargo.toml
-index 12ea553..9e08387 100644
+index 63ee05b..e0b17b3 100644
 --- a/Cargo.toml
 +++ b/Cargo.toml
 @@ -34,11 +34,11 @@ ignored = ["rand"]
@@ -971,7 +929,7 @@ index 12ea553..9e08387 100644
  [dependencies.near-account-id]
  version = "3.0.0"
  features = [
-@@ -128,14 +135,6 @@ version = "1.2.1"
+@@ -127,14 +134,6 @@ version = "1.2.1"
  features = ["chrono04"]
  optional = true
  
@@ -986,7 +944,7 @@ index 12ea553..9e08387 100644
  [dependencies.serde]
  version = "1.0.136"
  features = [
-@@ -160,6 +159,10 @@ version = "2.2"
+@@ -159,6 +158,10 @@ version = "2.2"
  [dependencies.thiserror]
  version = "2.0"
  
@@ -1055,7 +1013,7 @@ index 2c3ce34..79e77aa 100644
  //!
  //! This bench answers two questions:
 diff --git a/src/signature.rs b/src/signature.rs
-index 8cebe2e..a12473e 100644
+index eb53f4a..e8ac458 100644
 --- a/src/signature.rs
 +++ b/src/signature.rs
 @@ -1,21 +1,27 @@
@@ -1291,7 +1249,7 @@ index 8cebe2e..a12473e 100644
  
  /// Build an [`MlDsa65SecretKey`] from a 32-byte seed.
 -///
--/// Wraps `aws_lc_rs::signature::PqdsaKeyPair::from_seed`.
+-/// Wraps `PqdsaKeyPair::from_seed`.
  pub fn ml_dsa_65_from_seed(
      seed: &[u8; ML_DSA_65_SEED_LENGTH],
  ) -> Result<SecretKey, crate::errors::ParseKeyError> {
@@ -1329,30 +1287,31 @@ index 8cebe2e..a12473e 100644
                  Self::MLDSA65(MlDsa65SecretKey(Box::new(data)))
              }
          })
-@@ -961,24 +1004,25 @@ impl Secp256K1Signature {
-         &self,
+@@ -962,25 +1005,24 @@ impl Secp256K1Signature {
          msg: [u8; 32],
      ) -> Result<Secp256K1PublicKey, crate::errors::ParseSignatureError> {
--        let recoverable_sig = secp256k1::ecdsa::RecoverableSignature::from_compact(
--            &self.0[0..64],
--            secp256k1::ecdsa::RecoveryId::from_i32(i32::from(self.0[64])).unwrap(),
--        )
--        .map_err(|err| crate::errors::ParseSignatureError::InvalidData {
--            error_message: err.to_string(),
-+        let recovery_id =
+         let recovery_id =
+-            secp256k1::ecdsa::RecoveryId::from_i32(i32::from(self.0[64])).map_err(|err| {
+-                crate::errors::ParseSignatureError::InvalidData { error_message: err.to_string() }
 +            RecoveryId::from_byte(self.0[64]).ok_or_else(|| {
 +                crate::errors::ParseSignatureError::InvalidData {
 +                    error_message: "invalid recovery id".to_string(),
 +                }
-+            })?;
-+        let sig = K256Signature::from_slice(&self.0[0..64]).map_err(|err| {
-+            crate::errors::ParseSignatureError::InvalidData { error_message: err.to_string() }
-         })?;
+             })?;
+-        let recoverable_sig =
+-            secp256k1::ecdsa::RecoverableSignature::from_compact(&self.0[0..64], recovery_id)
+-                .map_err(|err| crate::errors::ParseSignatureError::InvalidData {
+-                    error_message: err.to_string(),
+-                })?;
 -        let msg = Message::from_slice(&msg).unwrap();
- 
+-
 -        let res = SECP256K1
 -            .recover_ecdsa(&msg, &recoverable_sig)
 -            .map_err(|err| crate::errors::ParseSignatureError::InvalidData {
++        let sig = K256Signature::from_slice(&self.0[0..64]).map_err(|err| {
++            crate::errors::ParseSignatureError::InvalidData { error_message: err.to_string() }
++        })?;
++
 +        let recovered = K256VerifyingKey::recover_from_prehash(&msg, &sig, recovery_id).map_err(
 +            |err| crate::errors::ParseSignatureError::InvalidData {
                  error_message: err.to_string(),
@@ -1368,7 +1327,7 @@ index 8cebe2e..a12473e 100644
  
          Ok(pk)
      }
-@@ -1073,39 +1117,40 @@ impl Signature {
+@@ -1075,39 +1117,40 @@ impl Signature {
                  }
              }
              (Signature::SECP256K1(signature), PublicKey::SECP256K1(public_key)) => {
@@ -1429,7 +1388,7 @@ index 8cebe2e..a12473e 100644
              }
              _ => false,
          }
-@@ -1417,6 +1462,12 @@ mod tests {
+@@ -1433,6 +1476,12 @@ mod tests {
          let expected = "\"secp256k1:5N5CB9H1dmB9yraLGCo4ZCQTcF24zj4v2NT14MHdH3aVhRoRXrX3AhprHr2w6iXNBZDmjMS1Ntzjzq8Bv6iBvwth6\"";
          assert_eq!(serde_json::to_string(&signature).unwrap(), expected);
          assert_eq!(signature, serde_json::from_str(expected).unwrap());
@@ -1442,7 +1401,7 @@ index 8cebe2e..a12473e 100644
          let signature_str: String = signature.to_string();
          let signature2: Signature = signature_str.parse().unwrap();
          assert_eq!(signature, signature2);
-@@ -1772,11 +1823,11 @@ mod tests {
+@@ -1788,11 +1837,11 @@ mod tests {
      }
  
      /// Known-Answer Test pinning the (seed → public key) mapping and the
@@ -1459,7 +1418,7 @@ index 8cebe2e..a12473e 100644
      ///
      /// Only the public key is byte-pinned: ML-DSA-65 signatures *can*
      /// be non-deterministic in some library configurations, but verify
-@@ -1794,7 +1845,7 @@ mod tests {
+@@ -1810,7 +1859,7 @@ mod tests {
          assert_eq!(
              pk.to_string(),
              KAT_PUBKEY,
