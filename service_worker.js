@@ -1,4 +1,4 @@
-const CACHE_NAME = 'intear-wallet-36d59a5';
+const CACHE_NAME = 'intear-wallet-f1531e2';
 const DOMAIN = self.location.hostname;
 
 self.addEventListener('install', (event) => {
