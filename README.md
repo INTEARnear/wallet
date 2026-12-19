@@ -3,6 +3,11 @@
 An open source wallet that can be accessed at [wallet.intear.tech](https://wallet.intear.tech).
 
 
+## Features Overview
+
+Check out [Features Overview](https://intea.rs/wallet) on our website.
+
+
 ## Running Locally
 
 You need both the Rust toolchain and Node installed.
@@ -45,11 +50,11 @@ You need to set up some env variables in `.env` to external services, and if you
 Built with Leptos, TailwindCSS, ESBuild, and `near-min-api` (a wasm-ready crate built for this wallet).
 
 
+## Maintenance status
+
+The wallet is actively maintained and supported.
+
+
 ## Contributing
 
-Feel free to create an issue or PR with the feature you want added in the wallet. Some places you might be interested in contributing to:
-
-- [`history.rs`](src/pages/history.rs): Add custom rendering of interactions with your dapp on the History page.
-- [`explore_components.rs`](src/components/explore_components.rs), [`learn.rs`](src/data/learn.rs), and [`protocols.rs`](src/data/protocols.rs): Add your dapp / article / custom sections on the Explore page.
-
-Any contributions are welcome, except ones of exceptionally low quality and high confidence (usually AI generated ones). AI usage is allowed for UI (layout, styles), but not for app logic code or translations. As this is a wallet, a security-sensitive project, all important code must be written and checked by a human, and if your code looks so bad it's beyond any reasonable doubt that you know what you're doing, I'm not going to endlessly ask you to fix that, I'm just going to block you from ever opening a PR again.
+Contributions via PRs are not accepted and not monitored. Issues are not actively monitored either, use the Settings -> Live Chat for support or issues or feature suggestions for faster responses. For adding languages, DM t.me/EightEnthusiast, but since it adds latency to every update deployment, you need to always update the translations for every update within a week, otherwise the language will be removed. AI-generated translations are not accepted unless you're a native-level speaker and have reviewed them.
