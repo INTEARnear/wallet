@@ -759,7 +759,7 @@ pub fn AccountSelector() -> impl IntoView {
             set_expanded(true);
             let is_gift_or_custom_relayer_link =
                 location.pathname.get_untracked().starts_with("/gifts/")
-                    || !location.hash.get_untracked().is_empty();
+                    || !location.hash.get().is_empty();
             if is_gift_or_custom_relayer_link {
                 set_modal_state.set(ModalState::Creating {
                     parent: match network.network.get() {

@@ -55,6 +55,7 @@ struct ConfigurationReadResponse {
     near_intents: Option<AccountId>,
     enabled: bool,
     max_accounts_created_per_day: Option<u32>,
+    max_accounts_created_per_week: Option<u32>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -63,6 +64,7 @@ struct ConfigurationWriteRequest {
     relayer_private_keys: Vec<SecretKey>,
     rpc_urls: Vec<String>,
     max_accounts_created_per_day: Option<u32>,
+    max_accounts_created_per_week: Option<u32>,
 }
 
 #[derive(Debug, Serialize)]
@@ -130,6 +132,7 @@ async fn configuration_read(
         near_intents: config.near_intents.clone(),
         enabled: config.enabled,
         max_accounts_created_per_day: config.max_accounts_created_per_day,
+        max_accounts_created_per_week: config.max_accounts_created_per_week,
     }))
 }
 
@@ -162,6 +165,7 @@ async fn configuration_create(
         near_intents: None,
         enabled: true,
         max_accounts_created_per_day: payload.max_accounts_created_per_day,
+        max_accounts_created_per_week: payload.max_accounts_created_per_week,
     };
 
     if new_config.enabled {
@@ -204,6 +208,7 @@ async fn configuration_edit(
     existing_config.relayer_private_keys = payload.relayer_private_keys;
     existing_config.rpc_urls = payload.rpc_urls;
     existing_config.max_accounts_created_per_day = payload.max_accounts_created_per_day;
+    existing_config.max_accounts_created_per_week = payload.max_accounts_created_per_week;
 
     let mut relayers = app_state.relayers.write().await;
     if existing_config.enabled {
@@ -353,6 +358,7 @@ struct RelayerConfig {
     near_intents: Option<AccountId>,
     enabled: bool,
     max_accounts_created_per_day: Option<u32>,
+    max_accounts_created_per_week: Option<u32>,
 }
 
 struct RelayerState {
@@ -704,29 +710,33 @@ async fn get_relayer_state(
 async fn check_account_creation_limit(
     app_state: &AppState,
     relayer_id: &str,
-    max_per_day: Option<u32>,
+    config: &RelayerConfig,
 ) -> Result<(), (StatusCode, String)> {
-    if let Some(max) = max_per_day {
-        let now = SystemTime::now();
-        let day_ago = now
-            .checked_sub(Duration::from_secs(24 * 60 * 60))
-            .unwrap_or(now);
+    const DAY: Duration = Duration::from_secs(24 * 60 * 60);
+    const WEEK: Duration = Duration::from_secs(7 * 24 * 60 * 60);
 
-        let mut timestamps = app_state.account_creation_timestamps.write().await;
-        let relayer_timestamps = timestamps
-            .entry(relayer_id.to_string())
-            .or_insert_with(Vec::new);
+    let mut timestamps = app_state.account_creation_timestamps.write().await;
+    let relayer_timestamps = timestamps.entry(relayer_id.to_string()).or_default();
+    let now = SystemTime::now();
+    relayer_timestamps.retain(|&ts| ts > now - WEEK);
 
-        relayer_timestamps.retain(|&ts| ts > day_ago);
-
-        if relayer_timestamps.len() >= max as usize {
+    for (max, period, period_name) in [
+        (config.max_accounts_created_per_day, DAY, "24 hours"),
+        (config.max_accounts_created_per_week, WEEK, "7 days"),
+    ] {
+        let Some(max) = max else {
+            continue;
+        };
+        let created = relayer_timestamps
+            .iter()
+            .filter(|&&ts| ts > now - period)
+            .count();
+        if created >= max as usize {
             return Err((
                 StatusCode::TOO_MANY_REQUESTS,
                 serde_json::json!({
                     "message": format!(
-                        "Account creation limit reached: {} accounts created in the last 24 hours (max: {}). Please choose \".near\" in the dropdown.",
-                        relayer_timestamps.len(),
-                        max
+                        "Account creation limit reached: {created} accounts created in the last {period_name} (max: {max}). Please choose \".near\" in the dropdown.",
                     ),
                 }).to_string(),
             ));
@@ -783,8 +793,7 @@ async fn create_account(
         )
     })?;
 
-    check_account_creation_limit(&app_state, relayer_id, config.max_accounts_created_per_day)
-        .await?;
+    check_account_creation_limit(&app_state, relayer_id, config).await?;
 
     drop(configs);
 
@@ -976,6 +985,17 @@ async fn relay_signed_delegate_action(
     Json(payload): Json<RelaySignedDelegateActionRequest>,
 ) -> Result<impl IntoResponse, (StatusCode, String)> {
     let state = get_relayer_state(&app_state, &headers).await?;
+
+    // Custom relayers belong to other apps, which only agreed to pay for creating accounts
+    let is_wallet_relayer = headers
+        .get("x-relayer-id")
+        .is_some_and(|id| id == MAINNET_RELAYER_NAME || id == TESTNET_RELAYER_NAME);
+    if !is_wallet_relayer {
+        return Err((
+            StatusCode::FORBIDDEN,
+            "Custom relayers can only create accounts".to_string(),
+        ));
+    }
 
     validate_signed_delegate_action(state.clone(), &payload.signed_delegate_action).await?;
 

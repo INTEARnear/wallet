@@ -22,6 +22,7 @@ Copy `relayers.example.json` to `relayers.json` and configure your relayers. Eac
 - `slimedrop`: Optional Slimedrop contract for gift claims
 - `enabled`: Whether the relayer is enabled
 - `max_accounts_created_per_day`: Optional limit on the number of accounts that can be created in a 24-hour rolling window
+- `max_accounts_created_per_week`: The same in a 7-day rolling window
 
 ### Request Headers
 

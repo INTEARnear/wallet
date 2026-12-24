@@ -232,8 +232,13 @@ pub fn Layout(children: ChildrenFn) -> impl IntoView {
         }
     });
 
-    let is_valid_without_account =
-        Memo::new(move |_| location.pathname.get() == "/auto-import-secret-key");
+    // The connect page gets the relayer ID that new users should create their account with
+    let is_valid_without_account = Memo::new(move |_| {
+        matches!(
+            location.pathname.get().as_str(),
+            "/auto-import-secret-key" | "/connect"
+        )
+    });
     // Pages are rebuilt only when the selected account changes, not on every accounts update
     // (e.g. re-decrypting the same accounts), otherwise in-progress pages lose their state
     let selected_account_id = Memo::new(move |_| accounts.read().selected_account_id.clone());
