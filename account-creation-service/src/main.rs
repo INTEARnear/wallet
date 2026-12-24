@@ -357,6 +357,7 @@ struct RelayerConfig {
 
 struct RelayerState {
     rpc_client: Arc<RpcClient>,
+    network: Network,
     relayer_id: AccountId,
     key_queues: Arc<HashMap<PublicKey, Arc<Mutex<()>>>>,
     relayer_keys: Vec<SecretKey>,
@@ -626,6 +627,7 @@ impl Clone for RelayerState {
     fn clone(&self) -> Self {
         Self {
             rpc_client: self.rpc_client.clone(),
+            network: self.network,
             relayer_id: self.relayer_id.clone(),
             key_queues: self.key_queues.clone(),
             relayer_keys: self.relayer_keys.clone(),
@@ -654,8 +656,16 @@ fn build_relayer_state(config: &RelayerConfig) -> Result<RelayerState, String> {
 
     let rpc_client = Arc::new(RpcClient::new(config.rpc_urls.clone()));
 
+    // TODO: Change config format to include network and not rpc urls
+    let network = if config.rpc_urls.iter().any(|url| url.contains("testnet")) {
+        Network::Testnet
+    } else {
+        Network::Mainnet
+    };
+
     Ok(RelayerState {
         rpc_client,
+        network,
         relayer_id: config.relayer_id.clone(),
         key_queues,
         relayer_keys: config.relayer_private_keys.clone(),
@@ -745,18 +755,7 @@ async fn get_root(
 
     Ok(Json(GetRootResponse {
         root_account_id,
-        // TODO: Change config format to include network and not rpc urls
-        network: if app_state
-            .configs
-            .read()
-            .await
-            .get(state.relayer_id.as_str())
-            .is_some_and(|config| config.rpc_urls.iter().any(|url| url.contains("testnet")))
-        {
-            Network::Testnet
-        } else {
-            Network::Mainnet
-        },
+        network: state.network,
     }))
 }
 
