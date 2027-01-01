@@ -3,8 +3,7 @@ use std::collections::HashSet;
 use chrono::{DateTime, Utc};
 use leptos::prelude::*;
 use near_min_api::types::{
-    AccountId, Action, DeployGlobalContractAction, GlobalContractDeployMode, NearToken,
-    TransferAction,
+    AccountId, Action, DeployGlobalContractAction, NearToken, TransferAction,
     near_crypto::{PublicKey, SecretKey},
 };
 use serde::{Deserialize, Serialize};
@@ -118,24 +117,22 @@ pub fn action_attaches_deposit(action: &Action) -> bool {
 }
 
 pub fn is_dangerous_action(action: &Action) -> bool {
-    matches!(
-        action,
+    match action {
         Action::AddKey(_)
-            | Action::DeleteKey(_)
-            | Action::DeployContract(_)
-            | Action::DeleteAccount(_)
-            | Action::Delegate(_)
-            | Action::DelegateV2(_)
-            | Action::Stake(_)
-            | Action::UseGlobalContract(_)
-            | Action::DeterministicStateInit(_)
-            | Action::UniversalStateInit(_)
-            | Action::WithdrawFromGasKey(_)
-            | Action::DeployGlobalContract(DeployGlobalContractAction {
-                deploy_mode: GlobalContractDeployMode::AccountId,
-                ..
-            })
-    )
+        | Action::DeleteKey(_)
+        | Action::DeployContract(_)
+        | Action::DeleteAccount(_)
+        | Action::Delegate(_)
+        | Action::DelegateV2(_)
+        | Action::Stake(_)
+        | Action::UseGlobalContract(_)
+        | Action::DeterministicStateInit(_)
+        | Action::UniversalStateInit(_)
+        | Action::WithdrawFromGasKey(_)
+        | Action::DeployGlobalContract(DeployGlobalContractAction { .. })
+        | Action::CreateAccount(_) => true,
+        Action::FunctionCall(_) | Action::Transfer(_) | Action::TransferToGasKey(_) => false,
+    }
 }
 
 #[derive(Clone, Serialize, Deserialize, Debug)]

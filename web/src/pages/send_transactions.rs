@@ -1112,14 +1112,14 @@ pub fn SendTransactions() -> impl IntoView {
     });
 
     let should_autoconfirm = Memo::new(move |_| {
-        if has_dangerous_actions.get() || has_deposit.get() {
+        if has_dangerous_actions() || has_deposit() || has_signer_mismatch() {
             return false;
         }
 
         let Some(app) = connected_app() else {
             return false;
         };
-        let Some(txs) = transactions.get() else {
+        let Some(txs) = transactions() else {
             return false;
         };
 
@@ -1145,7 +1145,6 @@ pub fn SendTransactions() -> impl IntoView {
     });
 
     let has_long_delegate_ttl = Memo::new(move |_| {
-        log::info!("{:?}", request_data.read().as_ref().map(|data| &data.mode));
         matches!(
             request_data.read().as_ref().map(|data| &data.mode),
             Some(SendTransactionsMode::SignDelegateActionsExtended {
