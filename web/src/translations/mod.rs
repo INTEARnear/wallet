@@ -180,6 +180,10 @@ translation_keys! {
                     NewSeedPhraseHeading,
                     CopySeedPhraseTooltip,
                     GenerateSeedPhraseTooltip,
+                    MigrationDescription,
+                    MigrationInProgress,
+                    ButtonMigrate,
+                    ErrMigration,
                     KeyTypeHeading,
                     KeyTypeEd25519Label,
                     KeyTypeEd25519Description,
@@ -1376,6 +1380,7 @@ translation_keys! {
             SeedPhraseInput {
                 Label,
                 WarningHotWallet13Words,
+                WordCountLabel,
             },
             Header {
                 SearchValidatorsPlaceholder,
@@ -1584,6 +1589,7 @@ translation_keys! {
                 WithdrawFromRhea,
                 TerminateOtherSessions,
                 SwitchKeyAlgorithm,
+                MigrateToNep649,
                 RemoveIntentsKeys,
                 DisconnectLedger,
                 ConnectLedger,

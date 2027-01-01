@@ -1013,7 +1013,7 @@ index 2c3ce34..79e77aa 100644
  //!
  //! This bench answers two questions:
 diff --git a/src/signature.rs b/src/signature.rs
-index eb53f4a..e8ac458 100644
+index eb53f4a..b611984 100644
 --- a/src/signature.rs
 +++ b/src/signature.rs
 @@ -1,21 +1,27 @@
@@ -1262,7 +1262,7 @@ index eb53f4a..e8ac458 100644
              SecretKey::MLDSA65(secret_key) => (KeyType::MLDSA65, &secret_key.0[..]),
          };
          write!(f, "{}:{}", key_type, Bs58(key_data))
-@@ -884,19 +928,18 @@ impl FromStr for SecretKey {
+@@ -884,19 +928,21 @@ impl FromStr for SecretKey {
          Ok(match key_type {
              KeyType::ED25519 => Self::ED25519(ED25519SecretKey(decode_bs58(key_data)?)),
              KeyType::SECP256K1 => {
@@ -1275,6 +1275,9 @@ index eb53f4a..e8ac458 100644
 +                Self::SECP256K1(Secp256K1SecretKey(data))
              }
              KeyType::MLDSA65 => {
++                if let Ok(seed) = decode_bs58::<ML_DSA_65_SEED_LENGTH>(key_data) {
++                    return ml_dsa_65_from_seed(&seed);
++                }
                  let data = decode_bs58::<ML_DSA_65_SECRET_KEY_LENGTH>(key_data)?;
                  // Mirror SECP256K1: validate the bytes form a valid
 -                // private key by handing them to the library. Catches
@@ -1287,7 +1290,7 @@ index eb53f4a..e8ac458 100644
                  Self::MLDSA65(MlDsa65SecretKey(Box::new(data)))
              }
          })
-@@ -962,25 +1005,24 @@ impl Secp256K1Signature {
+@@ -962,25 +1008,24 @@ impl Secp256K1Signature {
          msg: [u8; 32],
      ) -> Result<Secp256K1PublicKey, crate::errors::ParseSignatureError> {
          let recovery_id =
@@ -1327,7 +1330,7 @@ index eb53f4a..e8ac458 100644
  
          Ok(pk)
      }
-@@ -1075,39 +1117,40 @@ impl Signature {
+@@ -1075,39 +1120,40 @@ impl Signature {
                  }
              }
              (Signature::SECP256K1(signature), PublicKey::SECP256K1(public_key)) => {
@@ -1388,7 +1391,7 @@ index eb53f4a..e8ac458 100644
              }
              _ => false,
          }
-@@ -1433,6 +1476,12 @@ mod tests {
+@@ -1433,6 +1479,12 @@ mod tests {
          let expected = "\"secp256k1:5N5CB9H1dmB9yraLGCo4ZCQTcF24zj4v2NT14MHdH3aVhRoRXrX3AhprHr2w6iXNBZDmjMS1Ntzjzq8Bv6iBvwth6\"";
          assert_eq!(serde_json::to_string(&signature).unwrap(), expected);
          assert_eq!(signature, serde_json::from_str(expected).unwrap());
@@ -1401,7 +1404,7 @@ index eb53f4a..e8ac458 100644
          let signature_str: String = signature.to_string();
          let signature2: Signature = signature_str.parse().unwrap();
          assert_eq!(signature, signature2);
-@@ -1788,11 +1837,11 @@ mod tests {
+@@ -1788,11 +1840,11 @@ mod tests {
      }
  
      /// Known-Answer Test pinning the (seed → public key) mapping and the
@@ -1418,7 +1421,7 @@ index eb53f4a..e8ac458 100644
      ///
      /// Only the public key is byte-pinned: ML-DSA-65 signatures *can*
      /// be non-deterministic in some library configurations, but verify
-@@ -1810,7 +1859,7 @@ mod tests {
+@@ -1810,7 +1862,7 @@ mod tests {
          assert_eq!(
              pk.to_string(),
              KAT_PUBKEY,

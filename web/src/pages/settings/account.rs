@@ -7,7 +7,7 @@ use crate::components::danger_confirm_input::DangerConfirmInput;
 use crate::components::derivation_path_input::DerivationPathInput;
 use crate::contexts::{
     account_selector_context::AccountSelectorContext,
-    accounts_context::{AccountsContext, SecretKeyHolder, format_ledger_error},
+    accounts_context::{Account, AccountsContext, SecretKeyHolder, format_ledger_error},
     config_context::{ConfigContext, LedgerMode},
     modal_context::ModalContext,
     network_context::{Network, NetworkContext},
@@ -18,7 +18,7 @@ use crate::contexts::{
 use crate::translations::TranslationKey;
 use crate::utils::{
     get_full_public_keys_data, intents_remove_public_key_batches, is_message_from_this_window,
-    serialize_to_js_value,
+    is_same_key_type, serialize_to_js_value,
 };
 use chrono::NaiveDate;
 use leptos::{prelude::*, task::spawn_local};
@@ -30,8 +30,8 @@ use near_min_api::{
     QueryFinality,
     types::{
         AccessKey, AccessKeyPermission, AccessKeyPermissionView, Action, AddKeyAction, CryptoHash,
-        DeleteKeyAction, Finality, FunctionCallAction, GlobalContractIdentifier, NearGas,
-        NearToken, UseGlobalContractAction,
+        DeleteKeyAction, ExecutionStatusView, Finality, FunctionCallAction,
+        GlobalContractIdentifier, NearGas, NearToken, UseGlobalContractAction,
     },
 };
 use serde::{Deserialize, Serialize};
@@ -147,15 +147,15 @@ pub enum JsWalletRequest {
 fn TerminateSessionsModal(
     is_ledger_account: impl Fn() -> bool + Copy + Send + Sync + 'static,
     terminate_sessions: impl Fn(()) + Copy + Send + Sync + 'static,
-    new_mnemonic: ReadSignal<Option<(usize, String)>>,
-    set_new_mnemonic: WriteSignal<Option<(usize, String)>>,
+    new_mnemonic: ReadSignal<Option<(KeyType, String)>>,
+    set_new_mnemonic: WriteSignal<Option<(KeyType, String)>>,
     copied_to_clipboard: ReadSignal<bool>,
     set_copied_to_clipboard: WriteSignal<bool>,
     is_confirmed: ReadSignal<bool>,
     set_is_confirmed: WriteSignal<bool>,
     terminating_sessions: ReadSignal<bool>,
     has_terminate_error: ReadSignal<bool>,
-    generate_new_mnemonic: impl Fn() + Copy + Send + Sync + 'static,
+    generate_new_mnemonic: impl Fn(KeyType) + Copy + Send + Sync + 'static,
 ) -> impl IntoView {
     let ModalContext { modal } = expect_context::<ModalContext>();
 
@@ -164,6 +164,23 @@ fn TerminateSessionsModal(
         set_is_confirmed(false);
         set_new_mnemonic(None);
         set_copied_to_clipboard(false);
+    };
+
+    let is_key_type_selected = move |key_type: KeyType| {
+        new_mnemonic
+            .get()
+            .is_some_and(|(selected_key_type, _)| is_same_key_type(selected_key_type, key_type))
+    };
+
+    let select_key_type = move |key_type: KeyType| {
+        let Some((_, phrase)) = new_mnemonic.get_untracked() else {
+            return;
+        };
+        if phrase.split_whitespace().count() == intear_seed_phrase::generated_word_count(key_type) {
+            set_new_mnemonic(Some((key_type, phrase)));
+        } else {
+            generate_new_mnemonic(key_type);
+        }
     };
 
     view! {
@@ -241,6 +258,93 @@ fn TerminateSessionsModal(
 
                     <Show when=move || { new_mnemonic.get().is_some() && !is_ledger_account() }>
                         <div class="bg-neutral-900 rounded-lg p-4 mb-6 border border-neutral-700">
+                            <div class="mb-4">
+                                <div class="text-sm font-medium text-neutral-300 mb-2">
+                                    {move || {
+                                        TranslationKey::PagesSettingsAccountKeyTypeHeading.format(&[])
+                                    }}
+                                </div>
+                                <div class="space-y-2">
+                                    {[
+                                        (
+                                            KeyType::ED25519,
+                                            TranslationKey::PagesSettingsAccountKeyTypeEd25519Label,
+                                            TranslationKey::PagesSettingsAccountKeyTypeEd25519Description,
+                                            true,
+                                        ),
+                                        (
+                                            KeyType::SECP256K1,
+                                            TranslationKey::PagesSettingsAccountKeyTypeSecp256k1Label,
+                                            TranslationKey::PagesSettingsAccountKeyTypeSecp256k1Description,
+                                            false,
+                                        ),
+                                        (
+                                            KeyType::MLDSA65,
+                                            TranslationKey::PagesSettingsAccountKeyTypeMldsa65Label,
+                                            TranslationKey::PagesSettingsAccountKeyTypeMldsa65Description,
+                                            false,
+                                        ),
+                                    ]
+                                        .into_iter()
+                                        .map(|(key_type, label, description, recommended)| {
+                                            view! {
+                                                <button
+                                                    type="button"
+                                                    class="w-full text-left p-2.5 rounded-lg border transition-all duration-200 cursor-pointer"
+                                                    style=move || {
+                                                        if is_key_type_selected(key_type) {
+                                                            "border-color: rgb(96 165 250); background-color: rgb(59 130 246 / 0.1);"
+                                                        } else {
+                                                            "border-color: rgb(64 64 64); background-color: rgb(38 38 38);"
+                                                        }
+                                                    }
+                                                    on:click=move |_| select_key_type(key_type)
+                                                >
+                                                    <div class="flex items-start gap-2.5">
+                                                        <div
+                                                            class="mt-0.5 w-4 h-4 rounded-full border-2 shrink-0 flex items-center justify-center"
+                                                            style=move || {
+                                                                if is_key_type_selected(key_type) {
+                                                                    "border-color: rgb(96 165 250);"
+                                                                } else {
+                                                                    "border-color: rgb(115 115 115);"
+                                                                }
+                                                            }
+                                                        >
+                                                            <Show when=move || is_key_type_selected(key_type)>
+                                                                <div class="w-2 h-2 rounded-full bg-blue-400"></div>
+                                                            </Show>
+                                                        </div>
+                                                        <div class="min-w-0">
+                                                            <div class="flex items-center gap-2 flex-wrap">
+                                                                <span class="text-sm font-medium text-white font-mono">
+                                                                    {move || label.format(&[])}
+                                                                </span>
+                                                                {if recommended {
+                                                                    view! {
+                                                                        <span class="text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-green-500/20 text-green-400 font-medium">
+                                                                            {move || {
+                                                                                TranslationKey::PagesSettingsAccountKeyTypeRecommendedBadge
+                                                                                    .format(&[])
+                                                                            }}
+                                                                        </span>
+                                                                    }
+                                                                        .into_any()
+                                                                } else {
+                                                                    ().into_any()
+                                                                }}
+                                                            </div>
+                                                            <p class="text-xs text-neutral-400 mt-1 leading-relaxed">
+                                                                {move || description.format(&[])}
+                                                            </p>
+                                                        </div>
+                                                    </div>
+                                                </button>
+                                            }
+                                        })
+                                        .collect::<Vec<_>>()}
+                                </div>
+                            </div>
                             <div class="flex items-center justify-between mb-3">
                                 <h4 class="text-lg font-medium text-white">
                                     {move || {
@@ -285,7 +389,11 @@ fn TerminateSessionsModal(
                                     </button>
                                     <button
                                         class="p-2 rounded-lg bg-neutral-800 hover:bg-neutral-700 text-neutral-300 hover:text-white transition-colors cursor-pointer"
-                                        on:click=move |_| generate_new_mnemonic()
+                                        on:click=move |_| {
+                                            if let Some((key_type, _)) = new_mnemonic.get_untracked() {
+                                                generate_new_mnemonic(key_type);
+                                            }
+                                        }
                                         title=TranslationKey::PagesSettingsAccountGenerateSeedPhraseTooltip
                                             .format(&[])
                                     >
@@ -316,105 +424,6 @@ fn TerminateSessionsModal(
                                     }
                                 }}
                             </div>
-                            <div class="mt-4 mb-2">
-                            <div class="text-sm font-medium text-neutral-300 mb-2">
-                                {move || {
-                                    TranslationKey::PagesSettingsAccountKeyTypeHeading.format(&[])
-                                }}
-                            </div>
-                            <div class="space-y-2">
-                                {[
-                                    (
-                                        0usize,
-                                        TranslationKey::PagesSettingsAccountKeyTypeEd25519Label,
-                                        TranslationKey::PagesSettingsAccountKeyTypeEd25519Description,
-                                        true,
-                                    ),
-                                    (
-                                        1,
-                                        TranslationKey::PagesSettingsAccountKeyTypeSecp256k1Label,
-                                        TranslationKey::PagesSettingsAccountKeyTypeSecp256k1Description,
-                                        false,
-                                    ),
-                                    (
-                                        2,
-                                        TranslationKey::PagesSettingsAccountKeyTypeMldsa65Label,
-                                        TranslationKey::PagesSettingsAccountKeyTypeMldsa65Description,
-                                        false,
-                                    ),
-                                ]
-                                    .into_iter()
-                                    .map(|(index, label, description, recommended)| {
-                                        view! {
-                                            <button
-                                                type="button"
-                                                class="w-full text-left p-2.5 rounded-lg border transition-all duration-200 cursor-pointer"
-                                                style=move || {
-                                                    if new_mnemonic.get().map(|(i, _)| i).is_some_and(|i| i == index)
-                                                    {
-                                                        "border-color: rgb(96 165 250); background-color: rgb(59 130 246 / 0.1);"
-                                                    } else {
-                                                        "border-color: rgb(64 64 64); background-color: rgb(38 38 38);"
-                                                    }
-                                                }
-                                                on:click=move |_| {
-                                                    set_new_mnemonic
-                                                        .update(|mnemonic| {
-                                                            if let Some((selected_index, _)) = mnemonic {
-                                                                *selected_index = index;
-                                                            }
-                                                        });
-                                                }
-                                            >
-                                                <div class="flex items-start gap-2.5">
-                                                    <div
-                                                        class="mt-0.5 w-4 h-4 rounded-full border-2 shrink-0 flex items-center justify-center"
-                                                        style=move || {
-                                                            if new_mnemonic.get().map(|(i, _)| i).is_some_and(|i| i == index)
-                                                            {
-                                                                "border-color: rgb(96 165 250);"
-                                                            }
-                                                            else {
-                                                                "border-color: rgb(115 115 115);"
-                                                            }
-                                                        }
-                                                    >
-                                                        <Show when=move || {
-                                                            new_mnemonic.get().map(|(i, _)| i).is_some_and(|i| i == index)
-                                                        }>
-                                                            <div class="w-2 h-2 rounded-full bg-blue-400"></div>
-                                                        </Show>
-                                                    </div>
-                                                    <div class="min-w-0">
-                                                        <div class="flex items-center gap-2 flex-wrap">
-                                                            <span class="text-sm font-medium text-white font-mono">
-                                                                {move || label.format(&[])}
-                                                            </span>
-                                                            {if recommended {
-                                                                view! {
-                                                                    <span class="text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-green-500/20 text-green-400 font-medium">
-                                                                        {move || {
-                                                                            TranslationKey::PagesSettingsAccountKeyTypeRecommendedBadge
-                                                                                .format(&[])
-                                                                        }}
-                                                                    </span>
-                                                                }
-                                                                    .into_any()
-                                                            } else {
-                                                                ().into_any()
-                                                            }}
-                                                        </div>
-                                                        <p class="text-xs text-neutral-400 mt-1 leading-relaxed">
-                                                            {move || description.format(&[])}
-                                                        </p>
-                                                    </div>
-                                                </div>
-                                            </button>
-                                        }
-                                    })
-                                    .collect::<Vec<_>>()}
-                            </div>
-                        </div>
                             <div class="mt-3 text-xs text-yellow-400">
                                 <Icon
                                     icon=icondata::LuTriangleAlert
@@ -632,12 +641,14 @@ pub fn AccountSettings() -> impl IntoView {
     let (ledger_address_number, set_ledger_address_number) = signal(1u32);
 
     let (is_confirmed, set_is_confirmed) = signal(false);
-    let (new_mnemonic, set_new_mnemonic) = signal::<Option<(usize, String)>>(None);
+    let (new_mnemonic, set_new_mnemonic) = signal::<Option<(KeyType, String)>>(None);
     let (copied_to_clipboard, set_copied_to_clipboard) = signal(false);
     let (ledger_is_only_key, set_ledger_is_only_key) = signal(false);
     let (checking_keys, set_checking_keys) = signal(false);
     let (terminating_sessions, set_terminating_sessions) = signal(false);
     let (has_terminate_error, set_has_terminate_error) = signal(false);
+    let (migrating_to_nep649, set_migrating_to_nep649) = signal(false);
+    let (has_migration_error, set_has_migration_error) = signal(false);
     let ModalContext { modal } = expect_context::<ModalContext>();
     let config_context = expect_context::<ConfigContext>();
 
@@ -894,7 +905,7 @@ pub fn AccountSettings() -> impl IntoView {
             .expect("Account not found");
         let is_ledger = matches!(account.secret_key, SecretKeyHolder::Ledger { .. });
 
-        let Some(mnemonic) = new_mnemonic.get_untracked() else {
+        let Some((key_type, phrase)) = new_mnemonic.get_untracked() else {
             set_terminating_sessions(false);
             return;
         };
@@ -962,11 +973,8 @@ pub fn AccountSettings() -> impl IntoView {
                     accounts_context,
                 );
             } else {
-                let secret_key = intear_seed_phrase::secret_keys_from_phrase(&mnemonic.1)
-                    .unwrap()
-                    .into_iter()
-                    .nth(mnemonic.0)
-                    .unwrap();
+                let secret_key =
+                    intear_seed_phrase::secret_key_from_phrase(&phrase, key_type).unwrap();
                 let public_key = secret_key.public_key();
 
                 let add_action = Action::AddKey(Box::new(AddKeyAction {
@@ -1041,16 +1049,13 @@ pub fn AccountSettings() -> impl IntoView {
 
             let res = details_receiver.await;
             if matches!(res, Ok(Ok(_))) && !is_ledger {
-                let secret_key = intear_seed_phrase::secret_keys_from_phrase(&mnemonic.1)
-                    .unwrap()
-                    .into_iter()
-                    .nth(mnemonic.0)
-                    .unwrap();
+                let secret_key =
+                    intear_seed_phrase::secret_key_from_phrase(&phrase, key_type).unwrap();
                 accounts_context.set_accounts.update(|accounts| {
                     for acc in accounts.accounts.iter_mut() {
                         if acc.account_id == account_id {
                             acc.secret_key = SecretKeyHolder::SecretKey(secret_key.clone());
-                            acc.seed_phrase = Some(mnemonic.1.to_string());
+                            acc.seed_phrase = Some(phrase.clone());
                         }
                     }
                 });
@@ -1062,14 +1067,82 @@ pub fn AccountSettings() -> impl IntoView {
         });
     };
 
-    let generate_new_mnemonic = move || {
-        let key_type_index = new_mnemonic
-            .get_untracked()
-            .map(|(index, _)| index)
-            .unwrap_or(0);
-        let (phrase, _) = intear_seed_phrase::generate(KeyType::ED25519).unwrap();
-        set_new_mnemonic(Some((key_type_index, phrase)));
+    let generate_new_mnemonic = move |key_type: KeyType| {
+        let (phrase, _) = intear_seed_phrase::generate(key_type).unwrap();
+        set_new_mnemonic(Some((key_type, phrase)));
         set_copied_to_clipboard(false);
+    };
+
+    let migrate_to_nep649 = move |account: Account, seed_phrase: String| {
+        let new_secret_key =
+            intear_seed_phrase::secret_key_from_phrase(&seed_phrase, KeyType::MLDSA65).unwrap();
+        let account_id = account.account_id;
+        let actions = vec![
+            Action::DeleteKey(Box::new(DeleteKeyAction {
+                public_key: account.secret_key.public_key(),
+            })),
+            Action::AddKey(Box::new(AddKeyAction {
+                access_key: AccessKey {
+                    nonce: 0,
+                    permission: AccessKeyPermission::FullAccess,
+                },
+                public_key: new_secret_key.public_key(),
+            })),
+        ];
+
+        set_migrating_to_nep649(true);
+        set_has_migration_error(false);
+        add_security_log(
+            SecurityLogEvent::MigratingToNep649 {
+                new_secret_key: new_secret_key.clone(),
+                previous_secret_key: account.secret_key,
+            },
+            account_id.clone(),
+            accounts_context,
+        );
+        accounts_context.set_accounts.update(|accounts| {
+            accounts
+                .accounts
+                .iter_mut()
+                .find(|acc| acc.account_id == account_id)
+                .unwrap()
+                .protect_key_rotation();
+        });
+        let (details_receiver, transaction) = EnqueuedTransaction::create(
+            TranslationKey::MiscTransactionMigrateToNep649.format(&[]),
+            account_id.clone(),
+            account_id.clone(),
+            actions,
+            true,
+        );
+        add_transaction.update(|queue| queue.push(transaction));
+
+        spawn_local(async move {
+            let is_migrated = match details_receiver.await {
+                Ok(Ok(details)) => details.final_execution_outcome.is_some_and(|outcome| {
+                    !outcome
+                        .final_outcome
+                        .receipts_outcome
+                        .iter()
+                        .any(|receipt| {
+                            matches!(receipt.outcome.status, ExecutionStatusView::Failure(_))
+                        })
+                }),
+                _ => false,
+            };
+            if is_migrated {
+                accounts_context.set_accounts.update(|accounts| {
+                    for acc in accounts.accounts.iter_mut() {
+                        if acc.account_id == account_id {
+                            acc.secret_key = SecretKeyHolder::SecretKey(new_secret_key.clone());
+                        }
+                    }
+                });
+            } else {
+                set_has_migration_error(true);
+            }
+            set_migrating_to_nep649(false);
+        });
     };
 
     let is_ledger_account = move || {
@@ -1262,6 +1335,89 @@ pub fn AccountSettings() -> impl IntoView {
                                                 secret_key.key_type(),
                                                 KeyType::ED25519
                                             );
+                                            let seed_phrase_badge = match (
+                                                secret_key.key_type(),
+                                                &account.seed_phrase,
+                                            ) {
+                                                (_, None) => ().into_any(),
+                                                (KeyType::MLDSA65, Some(seed_phrase))
+                                                    if intear_seed_phrase::proprietary_mldsa65_secret_key_from_phrase(
+                                                        seed_phrase,
+                                                    )
+                                                        .as_ref() == Ok(secret_key) =>
+                                                {
+                                                    let account = account.clone();
+                                                    let seed_phrase = seed_phrase.clone();
+                                                    view! {
+                                                        <Show
+                                                            when=move || !migrating_to_nep649.get()
+                                                            fallback=move || {
+                                                                view! {
+                                                                    <div class="mt-2 inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs font-medium bg-neutral-800 text-neutral-300 border border-neutral-700">
+                                                                        <div class="animate-spin rounded-full h-3 w-3 border-b-2 border-current"></div>
+                                                                        {move || {
+                                                                            TranslationKey::PagesSettingsAccountMigrationInProgress
+                                                                                .format(&[])
+                                                                        }}
+                                                                    </div>
+                                                                }
+                                                            }
+                                                        >
+                                                            <div class="mt-3 flex items-center justify-between gap-2">
+                                                                <div class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-amber-500/10 text-amber-300 border border-amber-400/20">
+                                                                    {move || {
+                                                                        TranslationKey::PagesSettingsAccountExportBadgeIntearWalletOnly
+                                                                            .format(&[])
+                                                                    }}
+                                                                </div>
+                                                                <button
+                                                                    class="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium bg-amber-400 hover:bg-amber-300 text-black transition-colors cursor-pointer"
+                                                                    on:click={
+                                                                        let account = account.clone();
+                                                                        let seed_phrase = seed_phrase.clone();
+                                                                        move |_| migrate_to_nep649(
+                                                                            account.clone(),
+                                                                            seed_phrase.clone(),
+                                                                        )
+                                                                    }
+                                                                >
+                                                                    <Icon icon=icondata::LuRefreshCw width="13" height="13" />
+                                                                    {move || {
+                                                                        TranslationKey::PagesSettingsAccountButtonMigrate
+                                                                            .format(&[])
+                                                                    }}
+                                                                </button>
+                                                            </div>
+                                                            <p class="mt-2 text-xs text-neutral-400 leading-relaxed">
+                                                                {move || {
+                                                                    TranslationKey::PagesSettingsAccountMigrationDescription
+                                                                        .format(&[])
+                                                                }}
+                                                            </p>
+                                                            <Show when=move || has_migration_error.get()>
+                                                                <p class="mt-2 text-xs text-red-400 leading-relaxed">
+                                                                    {move || {
+                                                                        TranslationKey::PagesSettingsAccountErrMigration.format(&[])
+                                                                    }}
+                                                                </p>
+                                                            </Show>
+                                                        </Show>
+                                                    }
+                                                        .into_any()
+                                                }
+                                                (KeyType::ED25519 | KeyType::MLDSA65, Some(_)) => ().into_any(),
+                                                (KeyType::SECP256K1, Some(_)) => {
+                                                    view! {
+                                                        <div class="mt-2 inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-amber-500/10 text-amber-300 border border-amber-400/20">
+                                                            {move || {
+                                                                TranslationKey::PagesSettingsAccountExportBadgeIntearWalletOnly
+                                                                    .format(&[])
+                                                            }}
+                                                        </div>
+                                                    }
+                                                        .into_any()
+                                                }
+                                            };
                                             view! {
                                                 <div class="p-4 rounded-lg bg-neutral-900">
                                                     <div class="flex items-center justify-between">
@@ -1305,14 +1461,7 @@ pub fn AccountSettings() -> impl IntoView {
                                                             }
                                                         }}
                                                     </div>
-                                                    <Show when=move || !is_ed25519>
-                                                        <div class="mt-2 inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-amber-500/10 text-amber-300 border border-amber-400/20">
-                                                            {move || {
-                                                                TranslationKey::PagesSettingsAccountExportBadgeIntearWalletOnly
-                                                                    .format(&[])
-                                                            }}
-                                                        </div>
-                                                    </Show>
+                                                    {seed_phrase_badge}
                                                 </div>
 
                                                 <div class="p-4 rounded-lg bg-neutral-900">
@@ -2412,7 +2561,7 @@ pub fn AccountSettings() -> impl IntoView {
                 on:click=move |_| {
                     set_is_confirmed(false);
                     set_has_terminate_error(false);
-                    generate_new_mnemonic();
+                    generate_new_mnemonic(KeyType::ED25519);
                     modal
                         .set(
                             Some(

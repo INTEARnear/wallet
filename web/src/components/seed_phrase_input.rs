@@ -4,13 +4,8 @@ use web_sys::Event;
 
 use crate::translations::TranslationKey;
 
-const WORD_COUNT: usize = 12;
-const WORD_POSITION_NUMBER_STYLE: &str =
-    "absolute -top-1 -left-1 text-xs text-neutral-500 bg-neutral-950 px-1 z-10 rounded-full";
-const INPUT_BASE_STYLE: &str = "w-full bg-neutral-900/50 text-white rounded-lg px-3 py-2 focus:outline-none transition-all duration-200 text-base font-mono relative";
-const AUTOCOMPLETE_OVERLAY_STYLE: &str =
-    "absolute inset-0 pointer-events-none z-10 flex items-center";
-const AUTOCOMPLETE_TEXT_STYLE: &str = "px-3 py-2 text-base font-mono text-neutral-400";
+const WORD_COUNTS: &[usize] = &[12, 15, 18, 21, 24];
+const MAX_WORD_COUNT: usize = 24;
 
 #[derive(Clone, PartialEq)]
 pub enum WordValidationState {
@@ -22,10 +17,11 @@ pub enum WordValidationState {
 
 #[component]
 pub fn SeedPhraseInput(#[prop(into)] on_change: Callback<String>) -> impl IntoView {
-    let (word_values, set_word_values) = signal(vec!["".to_string(); WORD_COUNT]);
+    let (word_count, set_word_count) = signal(WORD_COUNTS[0]);
+    let (word_values, set_word_values) = signal(vec!["".to_string(); MAX_WORD_COUNT]);
     let (focused_index, set_focused_index) = signal::<Option<usize>>(None);
     let (warning_message, set_warning_message) = signal::<Option<String>>(None);
-    let input_refs = (0..WORD_COUNT)
+    let input_refs = (0..MAX_WORD_COUNT)
         .map(|_| NodeRef::<Input>::new())
         .collect::<Vec<_>>();
 
@@ -71,7 +67,7 @@ pub fn SeedPhraseInput(#[prop(into)] on_change: Callback<String>) -> impl IntoVi
     let move_to_next_field = {
         let input_refs = input_refs.clone();
         move |current_index: usize, cursor_position: u32| {
-            if current_index < WORD_COUNT - 1
+            if current_index < word_count.get_untracked() - 1
                 && let Some(next_input) = input_refs.get(current_index + 1)
             {
                 focus_input_at_position(next_input, cursor_position);
@@ -113,7 +109,8 @@ pub fn SeedPhraseInput(#[prop(into)] on_change: Callback<String>) -> impl IntoVi
     };
 
     let update_seed_phrase = move || {
-        on_change.run(word_values.get().join(" "));
+        let phrase = word_values.get()[..word_count.get()].join(" ");
+        on_change.run(phrase.trim().to_string());
     };
 
     let handle_word_change = {
@@ -128,7 +125,7 @@ pub fn SeedPhraseInput(#[prop(into)] on_change: Callback<String>) -> impl IntoVi
             // If a valid word is entered, move to next field
             if !trimmed_value.is_empty()
                 && validate_word(&trimmed_value)
-                && index < 11
+                && index < word_count.get_untracked() - 1
                 && let Some(next_input) = input_refs.get(index + 1)
                 && let Some(element) = next_input.get()
             {
@@ -148,22 +145,21 @@ pub fn SeedPhraseInput(#[prop(into)] on_change: Callback<String>) -> impl IntoVi
                 set_warning_message.set(Some(
                     TranslationKey::ComponentsSeedPhraseInputWarningHotWallet13Words.format(&[]),
                 ));
-            } else if words.len() == WORD_COUNT {
+            } else if WORD_COUNTS.contains(&words.len()) {
                 set_warning_message.set(None);
-                let new_words: Vec<String> = words
-                    .iter()
-                    .take(WORD_COUNT)
-                    .map(|&w| w.trim().to_lowercase())
-                    .collect();
+                let mut new_words: Vec<String> =
+                    words.iter().map(|&w| w.trim().to_lowercase()).collect();
+                new_words.resize(MAX_WORD_COUNT, "".to_string());
 
+                set_word_count.set(words.len());
                 set_word_values.set(new_words);
                 update_seed_phrase();
-            } else if words.len() > 1 && words.len() < WORD_COUNT {
+            } else if words.len() > 1 && words.len() < word_count.get_untracked() {
                 // If we have multiple words but less than required, fill from target index
                 set_warning_message.set(None);
                 set_word_values.update(|current_words| {
                     for (i, &word) in words.iter().enumerate() {
-                        if target_index + i < WORD_COUNT {
+                        if target_index + i < word_count.get_untracked() {
                             current_words[target_index + i] = word.trim().to_lowercase();
                         }
                     }
@@ -225,7 +221,7 @@ pub fn SeedPhraseInput(#[prop(into)] on_change: Callback<String>) -> impl IntoVi
                                     update_seed_phrase();
                                 }
 
-                                if index < 11
+                                if index < word_count.get_untracked() - 1
                                     && let Some(next_input) = input_refs.get(index + 1)
                                     && let Some(element) = next_input.get_untracked()
                                 {
@@ -260,7 +256,7 @@ pub fn SeedPhraseInput(#[prop(into)] on_change: Callback<String>) -> impl IntoVi
                                     update_seed_phrase();
                                 }
 
-                                if index < 11
+                                if index < word_count.get_untracked() - 1
                                     && let Some(next_input) = input_refs.get(index + 1)
                                     && let Some(element) = next_input.get_untracked()
                                 {
@@ -321,7 +317,7 @@ pub fn SeedPhraseInput(#[prop(into)] on_change: Callback<String>) -> impl IntoVi
                 "ArrowDown" => {
                     // Navigate to word in next row (4 words per row in grid)
                     let next_row_index = index + 3;
-                    if next_row_index < 12
+                    if next_row_index < word_count.get_untracked()
                         && let Some(target) = event.target()
                         && let Ok(input_element) = target.dyn_into::<web_sys::HtmlInputElement>()
                     {
@@ -406,22 +402,55 @@ pub fn SeedPhraseInput(#[prop(into)] on_change: Callback<String>) -> impl IntoVi
                 }
             }}
 
+            <div class="flex items-center gap-2">
+                <span class="text-neutral-400 text-sm">
+                    {move || TranslationKey::ComponentsSeedPhraseInputWordCountLabel.format(&[])}
+                </span>
+                {WORD_COUNTS
+                    .into_iter()
+                    .map(|&count| {
+                        view! {
+                            <button
+                                type="button"
+                                class="flex-1 py-1 rounded-lg border text-white text-sm transition-all duration-200 cursor-pointer"
+                                style=move || {
+                                    if word_count.get() == count {
+                                        "border-color: rgb(96 165 250); background-color: rgb(59 130 246 / 0.1);"
+                                    } else {
+                                        "border-color: rgb(55 65 81); background-color: transparent;"
+                                    }
+                                }
+                                on:click=move |_| {
+                                    set_warning_message.set(None);
+                                    set_word_count.set(count);
+                                    update_seed_phrase();
+                                }
+                            >
+                                {count}
+                            </button>
+                        }
+                    })
+                    .collect::<Vec<_>>()}
+            </div>
+
             <div class="grid grid-cols-3 gap-3">
-                {(0..WORD_COUNT)
-                    .map(|index| {
+                <For
+                    each=move || 0..word_count.get()
+                    key=|index| *index
+                    children=move |index| {
                         let input_ref = input_refs[index];
                         let handle_key_down_clone = handle_key_down.clone();
                         let handle_word_change_clone = handle_word_change.clone();
                         view! {
                             <div class="relative">
-                                <div class={WORD_POSITION_NUMBER_STYLE}>
+                                <div class="absolute -top-1 -left-1 text-xs text-neutral-500 bg-neutral-950 px-1 z-10 rounded-full">
                                     {format!("{}", index + 1)}
                                 </div>
                                 <div class="relative">
                                     <input
                                         node_ref=input_ref
                                         type="text"
-                                        class={INPUT_BASE_STYLE}
+                                        class="w-full bg-neutral-900/50 text-white rounded-lg px-3 py-2 focus:outline-none transition-all duration-200 text-base font-mono relative"
                                         style=move || get_border_style(get_word_state(index))
                                         prop:value=move || word_values.get()[index].clone()
                                         on:input=move |ev| {
@@ -443,8 +472,8 @@ pub fn SeedPhraseInput(#[prop(into)] on_change: Callback<String>) -> impl IntoVi
                                             let current_word = word_values.get()[index].clone();
                                             let suffix = &completion[current_word.len()..];
                                             view! {
-                                                <div class={AUTOCOMPLETE_OVERLAY_STYLE}>
-                                                    <div class={AUTOCOMPLETE_TEXT_STYLE}>
+                                                <div class="absolute inset-0 pointer-events-none z-10 flex items-center">
+                                                    <div class="px-3 py-2 text-base font-mono text-neutral-400">
                                                         <span class="invisible">{current_word}</span>
                                                         <span>{suffix}</span>
                                                     </div>
@@ -458,8 +487,8 @@ pub fn SeedPhraseInput(#[prop(into)] on_change: Callback<String>) -> impl IntoVi
                                 </div>
                             </div>
                         }
-                    })
-                    .collect::<Vec<_>>()}
+                    }
+                />
             </div>
         </div>
     }

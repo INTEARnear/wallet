@@ -15,8 +15,9 @@ use leptos_use::{
     UseEventListenerOptions, UseIntervalFnOptions, use_event_listener,
     use_event_listener_with_options, use_interval_fn, use_interval_fn_with_options,
 };
-use near_min_api::types::AccountId;
 use near_min_api::types::Finality;
+use near_min_api::types::near_crypto::{PublicKey, SecretKey};
+use near_min_api::types::{AccessKeyPermissionView, AccountId};
 use near_min_api::types::{BlockHeight, BlockId};
 use near_min_api::{Error, QueryFinality, RpcClient};
 use serde::Deserialize;
@@ -25,14 +26,14 @@ use web_sys::TouchEvent;
 use crate::components::account_creation_form::AccountCreationForm;
 use crate::components::login_form::LoginForm;
 use crate::components::welcome_screen::WelcomeScreen;
-use crate::contexts::accounts_context::Account;
+use crate::contexts::accounts_context::{Account, SecretKeyHolder};
 use crate::contexts::network_context::{Network, NetworkContext};
 use crate::contexts::security_log_context::{SecurityLogEvent, add_security_log};
 use crate::contexts::{
     account_selector_context::AccountSelectorContext, accounts_context::AccountsContext,
 };
 use crate::translations::TranslationKey;
-use crate::utils::{Resolution, is_debug_enabled, proxify_url};
+use crate::utils::{Resolution, is_debug_enabled, is_same_key_type, proxify_url};
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct SocialProfileData {
@@ -343,6 +344,14 @@ fn handle_drag_reorder(drag: &DragState, accounts_context: &AccountsContext) {
     }
 }
 
+fn is_missing_access_key_error(error: &Error, public_key: &PublicKey) -> bool {
+    matches!(
+        error,
+        Error::OtherQueryError(err)
+            if *err == format!("access key {public_key} does not exist while viewing")
+    )
+}
+
 async fn accounts_with_missing_access_key(
     rpc_client: &RpcClient,
     accounts: Vec<Account>,
@@ -363,15 +372,54 @@ async fn accounts_with_missing_access_key(
         .into_iter()
         .zip(results)
         .filter(|(account, result)| {
-            let public_key = account.secret_key.public_key();
-            matches!(
-                result,
-                Err(Error::OtherQueryError(err))
-                    if *err == format!("access key {public_key} does not exist while viewing")
-            )
+            result.as_ref().is_err_and(|error| {
+                is_missing_access_key_error(error, &account.secret_key.public_key())
+            })
         })
         .map(|(account, _)| account)
         .collect())
+}
+
+/// Finds a full access key derived from the same seed phrase, for example if the
+/// account was migrated to a different derivation on another device
+async fn find_replacement_key(
+    rpc_client: &RpcClient,
+    account: &Account,
+    block_height: BlockHeight,
+) -> Result<Option<SecretKey>, Error> {
+    let Some(Ok(mut candidates)) = account
+        .seed_phrase
+        .as_deref()
+        .map(intear_seed_phrase::recovery_secret_keys_from_phrase)
+    else {
+        return Ok(None);
+    };
+    let current_key_type = account.secret_key.public_key().key_type();
+    candidates.sort_by_key(|candidate| !is_same_key_type(candidate.key_type(), current_key_type));
+
+    let requests = candidates
+        .iter()
+        .map(|candidate| {
+            (
+                account.account_id.clone(),
+                candidate.public_key(),
+                QueryFinality::BlockId(BlockId::Height(block_height)),
+            )
+        })
+        .collect();
+    let results = rpc_client.batch_get_access_key(requests).await?;
+    for (candidate, result) in candidates.into_iter().zip(results) {
+        match result {
+            Ok(access_key) => {
+                if matches!(access_key.permission, AccessKeyPermissionView::FullAccess) {
+                    return Ok(Some(candidate));
+                }
+            }
+            Err(error) if is_missing_access_key_error(&error, &candidate.public_key()) => {}
+            Err(error) => return Err(error),
+        }
+    }
+    Ok(None)
 }
 
 #[component]
@@ -543,6 +591,7 @@ pub fn AccountSelector() -> impl IntoView {
 
         spawn_local(async move {
             let mut missing_key_accounts = Vec::new();
+            let mut replacement_keys = Vec::new();
 
             // Group accounts by network to leverage Intear RPC batching
             let mut grouped: HashMap<Network, Vec<Account>> = HashMap::new();
@@ -596,28 +645,57 @@ pub fn AccountSelector() -> impl IntoView {
                 else {
                     continue;
                 };
-                missing_key_accounts.extend(missing_at_next_block);
+                for account in missing_at_next_block {
+                    match find_replacement_key(&rpc_client, &account, next_block_height).await {
+                        Ok(Some(secret_key)) => replacement_keys.push((account, secret_key)),
+                        Ok(None) => missing_key_accounts.push(account),
+                        Err(err) => log::error!(
+                            "Failed to look up other keys of {}: {err:?}",
+                            account.account_id
+                        ),
+                    }
+                }
             }
 
-            if missing_key_accounts.is_empty() {
+            if missing_key_accounts.is_empty() && replacement_keys.is_empty() {
                 return;
             }
 
             // Accounts could have changed while waiting for RPC (e.g. a key rotation
-            // finished), so only remove those that still use the missing key
+            // finished), so only change those that still use the missing key
             let now = Utc::now();
+            let still_uses_missing_key = |account: &Account, missing: &Account| {
+                account.protected_until <= now
+                    && missing.account_id == account.account_id
+                    && missing.network == account.network
+                    && missing.secret_key.public_key() == account.secret_key.public_key()
+            };
             let mut logged_out_accounts = Vec::new();
+            let mut switched_accounts = Vec::new();
             accounts_context.set_accounts.maybe_update(|accounts| {
+                for account in accounts.accounts.iter_mut() {
+                    if let Some((_, new_secret_key)) = replacement_keys
+                        .iter()
+                        .find(|(missing, _)| still_uses_missing_key(account, missing))
+                    {
+                        let previous_secret_key = std::mem::replace(
+                            &mut account.secret_key,
+                            SecretKeyHolder::SecretKey(new_secret_key.clone()),
+                        );
+                        switched_accounts.push((
+                            account.account_id.clone(),
+                            new_secret_key.clone(),
+                            previous_secret_key,
+                        ));
+                    }
+                }
+
                 (logged_out_accounts, accounts.accounts) = std::mem::take(&mut accounts.accounts)
                     .into_iter()
                     .partition(|account| {
-                        account.protected_until <= now
-                            && missing_key_accounts.iter().any(|missing| {
-                                missing.account_id == account.account_id
-                                    && missing.network == account.network
-                                    && missing.secret_key.public_key()
-                                        == account.secret_key.public_key()
-                            })
+                        missing_key_accounts
+                            .iter()
+                            .any(|missing| still_uses_missing_key(account, missing))
                     });
                 if let Some(selected_id) = accounts.selected_account_id.as_ref()
                     && logged_out_accounts
@@ -626,8 +704,19 @@ pub fn AccountSelector() -> impl IntoView {
                 {
                     accounts.selected_account_id = None;
                 }
-                !logged_out_accounts.is_empty()
+                !logged_out_accounts.is_empty() || !switched_accounts.is_empty()
             });
+
+            for (account_id, new_secret_key, previous_secret_key) in switched_accounts {
+                add_security_log(
+                    SecurityLogEvent::SwitchedToReplacementKey {
+                        new_secret_key,
+                        previous_secret_key,
+                    },
+                    account_id,
+                    accounts_context,
+                );
+            }
 
             if logged_out_accounts.is_empty() {
                 return;

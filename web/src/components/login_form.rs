@@ -299,7 +299,7 @@ pub fn LoginForm() -> impl IntoView {
             return;
         }
 
-        let keys = match intear_seed_phrase::secret_keys_from_phrase(&seed_phrase) {
+        let keys = match intear_seed_phrase::recovery_secret_keys_from_phrase(&seed_phrase) {
             Ok(keys) => keys,
             Err(_) => {
                 set_error.set(Some(

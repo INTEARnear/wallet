@@ -16,7 +16,7 @@ use near_min_api::{
         DeployGlobalContractAction, Finality, FunctionCallAction, FunctionCallPermission, Gas,
         GlobalContractDeployMode, GlobalContractIdentifier, NearGas, NearToken, StakeAction,
         TransferAction, UseGlobalContractAction,
-        near_crypto::{PublicKey, PublicKeyHandle, Signature},
+        near_crypto::{KeyType, PublicKey, PublicKeyHandle, Signature},
     },
     utils::dec_format,
 };
@@ -1663,6 +1663,10 @@ pub async fn fetch_token_infos(
                 .map(|info| (account_id, info))
         })
         .collect()
+}
+
+pub fn is_same_key_type(left: KeyType, right: KeyType) -> bool {
+    std::mem::discriminant(&left) == std::mem::discriminant(&right)
 }
 
 pub async fn get_full_public_keys_data(

@@ -12,7 +12,7 @@ use crate::{
         transaction_queue_context::{EnqueuedTransaction, TransactionQueueContext},
     },
     translations::TranslationKey,
-    utils::{get_full_public_keys_data, intents_remove_public_key_batches},
+    utils::{get_full_public_keys_data, intents_remove_public_key_batches, is_same_key_type},
 };
 use argon2::{Argon2, ParamsBuilder};
 use leptos::prelude::*;
@@ -127,10 +127,6 @@ async fn benchmark_argon2() -> (u32, f64) {
     (best_rounds, actual_duration)
 }
 
-fn is_same_key_type(left: KeyType, right: KeyType) -> bool {
-    std::mem::discriminant(&left) == std::mem::discriminant(&right)
-}
-
 #[derive(Clone, Copy, PartialEq)]
 enum PostQuantumStatus {
     SwitchToPostQuantum,
@@ -224,12 +220,8 @@ pub fn SecuritySettings() -> impl IntoView {
         let Some(seed_phrase) = account.seed_phrase.clone() else {
             return;
         };
-        let Some(new_secret_key) = intear_seed_phrase::secret_keys_from_phrase(&seed_phrase)
-            .ok()
-            .and_then(|keys| {
-                keys.into_iter()
-                    .find(|key| is_same_key_type(key.key_type(), target_key_type))
-            })
+        let Ok(new_secret_key) =
+            intear_seed_phrase::secret_key_from_phrase(&seed_phrase, target_key_type)
         else {
             log::error!("Failed to derive a {target_key_type} key from the seed phrase");
             return;

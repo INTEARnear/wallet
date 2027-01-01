@@ -87,6 +87,14 @@ pub enum SecurityLogEvent {
         removed_keys: String,
         previous_secret_key: SecretKeyHolder,
     },
+    MigratingToNep649 {
+        new_secret_key: SecretKey,
+        previous_secret_key: SecretKeyHolder,
+    },
+    SwitchedToReplacementKey {
+        new_secret_key: SecretKey,
+        previous_secret_key: SecretKeyHolder,
+    },
     StoragePersistenceWarningDismissed,
     ShownSecrets,
     TerminatedOtherSessionsLedger {
@@ -146,6 +154,14 @@ impl SecurityLogEvent {
                 new_secret_key,
                 previous_secret_key,
                 ..
+            }
+            | Self::MigratingToNep649 {
+                new_secret_key,
+                previous_secret_key,
+            }
+            | Self::SwitchedToReplacementKey {
+                new_secret_key,
+                previous_secret_key,
             }
             | Self::TerminatedOtherSessions {
                 new_secret_key,
@@ -264,6 +280,24 @@ impl Display for SecurityLogEvent {
                 write!(
                     f,
                     "Switching key algorithm: adding {new_secret_key} and removing all full access keys {removed_keys}. Previous secret key: {previous_secret_key}"
+                )
+            }
+            Self::MigratingToNep649 {
+                new_secret_key,
+                previous_secret_key,
+            } => {
+                write!(
+                    f,
+                    "Migrating to NEP-649: adding {new_secret_key} and removing {previous_secret_key}"
+                )
+            }
+            Self::SwitchedToReplacementKey {
+                new_secret_key,
+                previous_secret_key,
+            } => {
+                write!(
+                    f,
+                    "Access key was removed remotely, switched to another key of the same seed phrase {new_secret_key}. Old access key: {previous_secret_key}"
                 )
             }
             Self::StoragePersistenceWarningDismissed => {
@@ -418,6 +452,12 @@ fn parse_security_log_event(s: &str) -> SecurityLogEvent {
     if let Some(event) = parse_switching_key_algorithm(s) {
         return event;
     }
+    if let Some(event) = parse_migrating_to_nep649(s) {
+        return event;
+    }
+    if let Some(event) = parse_switched_to_replacement_key(s) {
+        return event;
+    }
     if let Some(event) = parse_terminated_other_sessions_ledger(s) {
         return event;
     }
@@ -516,6 +556,26 @@ fn parse_switching_key_algorithm(s: &str) -> Option<SecurityLogEvent> {
     Some(SecurityLogEvent::SwitchingKeyAlgorithm {
         new_secret_key: new_secret_key.parse().ok()?,
         removed_keys: removed_keys.to_string(),
+        previous_secret_key: previous_secret_key.parse().ok()?,
+    })
+}
+
+fn parse_migrating_to_nep649(s: &str) -> Option<SecurityLogEvent> {
+    let rest = s.strip_prefix("Migrating to NEP-649: adding ")?;
+    let (new_secret_key, previous_secret_key) = rest.split_once(" and removing ")?;
+    Some(SecurityLogEvent::MigratingToNep649 {
+        new_secret_key: new_secret_key.parse().ok()?,
+        previous_secret_key: previous_secret_key.parse().ok()?,
+    })
+}
+
+fn parse_switched_to_replacement_key(s: &str) -> Option<SecurityLogEvent> {
+    let rest = s.strip_prefix(
+        "Access key was removed remotely, switched to another key of the same seed phrase ",
+    )?;
+    let (new_secret_key, previous_secret_key) = rest.split_once(". Old access key: ")?;
+    Some(SecurityLogEvent::SwitchedToReplacementKey {
+        new_secret_key: new_secret_key.parse().ok()?,
         previous_secret_key: previous_secret_key.parse().ok()?,
     })
 }

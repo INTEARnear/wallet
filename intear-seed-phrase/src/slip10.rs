@@ -30,7 +30,15 @@ pub(crate) fn parse_path(path: &str) -> Option<Vec<u32>> {
 }
 
 pub(crate) fn derive_ed25519(seed: &[u8], path: &[u32]) -> Option<[u8; 32]> {
-    let i = hmac_sha512(b"ed25519 seed", seed);
+    derive_hardened_only(b"ed25519 seed", seed, path)
+}
+
+pub(crate) fn derive_ml_dsa_65(seed: &[u8], path: &[u32]) -> Option<[u8; 32]> {
+    derive_hardened_only(b"ML-DSA-65 seed", seed, path)
+}
+
+fn derive_hardened_only(master_hmac_key: &[u8], seed: &[u8], path: &[u32]) -> Option<[u8; 32]> {
+    let i = hmac_sha512(master_hmac_key, seed);
     let mut key: [u8; 32] = i[..32].try_into().unwrap();
     let mut chain_code: [u8; 32] = i[32..].try_into().unwrap();
 
@@ -113,6 +121,55 @@ mod tests {
         assert_eq!(
             encode_hex(&child),
             "68e0fe46dfb67e368c75379acec591dad19df3cde26e63b93a8e704f1dade7a3"
+        );
+    }
+
+    #[test]
+    fn ml_dsa_65_nep649_slip10_vector_1() {
+        let seed = decode_hex("000102030405060708090a0b0c0d0e0f");
+
+        for (path, node_secret) in [
+            (
+                "m",
+                "dbe1e4f588227dec9e2dc59a4534e7721bf3e977452f0193591603f79880795b",
+            ),
+            (
+                "m/0'",
+                "ee139cc19250043529ae16f3d716208298deefa7cfd4a5a2d9af7ac6d6cac4a1",
+            ),
+            (
+                "m/0'/1'/2'/2'/1000000000'",
+                "3a7a1bdc57af0ee8a92da8ec4d900ecfeb269c13073127f032794af13f86c038",
+            ),
+        ] {
+            let derived = derive_ml_dsa_65(&seed, &parse_path(path).unwrap()).unwrap();
+            assert_eq!(encode_hex(&derived), node_secret, "{path}");
+        }
+    }
+
+    #[test]
+    fn ml_dsa_65_nep649_slip10_vector_2() {
+        let seed = decode_hex(
+            "fffcf9f6f3f0edeae7e4e1dedbd8d5d2cfccc9c6c3c0bdbab7b4b1aeaba8a5a29f9c999693908d8a8784817e7b7875726f6c696663605d5a5754514e4b484542",
+        );
+
+        let derived = derive_ml_dsa_65(
+            &seed,
+            &parse_path("m/0'/2147483647'/1'/2147483646'/2'").unwrap(),
+        )
+        .unwrap();
+        assert_eq!(
+            encode_hex(&derived),
+            "b73d5dd516a99ab278011406a328066f80f34c1ae878aa9fa5b92c4ef95a965f"
+        );
+    }
+
+    #[test]
+    fn ml_dsa_65_rejects_non_hardened_path() {
+        let seed = decode_hex("000102030405060708090a0b0c0d0e0f");
+        assert_eq!(
+            derive_ml_dsa_65(&seed, &parse_path("m/44'/397'/0").unwrap()),
+            None
         );
     }
 
