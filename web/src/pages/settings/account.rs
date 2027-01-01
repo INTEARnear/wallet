@@ -1331,10 +1331,6 @@ pub fn AccountSettings() -> impl IntoView {
                                         }
                                         SecretKeyHolder::SecretKey(secret_key) => {
                                             let seed_phrase_exists = account.seed_phrase.is_some();
-                                            let is_ed25519 = matches!(
-                                                secret_key.key_type(),
-                                                KeyType::ED25519
-                                            );
                                             let seed_phrase_badge = match (
                                                 secret_key.key_type(),
                                                 &account.seed_phrase,
@@ -1491,14 +1487,6 @@ pub fn AccountSettings() -> impl IntoView {
                                                     <div class="font-mono text-sm p-3 rounded bg-neutral-800 break-all">
                                                         {secret_key.to_string()}
                                                     </div>
-                                                    <Show when=move || !is_ed25519>
-                                                        <div class="mt-2 inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-emerald-500/10 text-emerald-300 border border-emerald-400/20">
-                                                            {move || {
-                                                                TranslationKey::PagesSettingsAccountExportBadgeAllWallets
-                                                                    .format(&[])
-                                                            }}
-                                                        </div>
-                                                    </Show>
                                                 </div>
                                             }
                                                 .into_any()

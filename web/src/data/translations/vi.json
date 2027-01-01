@@ -736,7 +736,6 @@
   "pages.settings.account.err_smart_wallet_global_contract_features": "Ví của bạn là một Hợp đồng thông minh, không có tính năng bổ sung nào khả dụng",
   "pages.settings.account.err_smart_wallet_no_contract_features": "Ví của bạn là một Hợp đồng thông minh, không có tính năng bổ sung nào khả dụng",
   "pages.settings.account.error_no_account_selected": "Chưa chọn tài khoản",
-  "pages.settings.account.export_badge_all_wallets": "Hoạt động trên mọi ví",
   "pages.settings.account.export_badge_intear_wallet_only": "Chỉ hoạt động trên Intear Wallet",
   "pages.settings.account.export_chevron_label": "Xuất sang các ví khác",
   "pages.settings.account.export_derivation_path_line": "Đường dẫn chuyển đổi: {path}",

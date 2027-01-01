@@ -220,7 +220,6 @@ translation_keys! {
                     ExportIntro,
                     ExportSecurityWarning,
                     ExportChevronLabel,
-                    ExportBadgeAllWallets,
                     ExportBadgeIntearWalletOnly,
                     BadgeLedgerAccount,
                     ExportLedgerInstructions,

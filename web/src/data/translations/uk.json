@@ -736,7 +736,6 @@
   "pages.settings.account.err_smart_wallet_global_contract_features": "Ваш гаманець є Smart Wallet, додаткові функції недоступні",
   "pages.settings.account.err_smart_wallet_no_contract_features": "Ваш гаманець є Smart Wallet, додаткові функції недоступні",
   "pages.settings.account.error_no_account_selected": "Акаунт не обрано",
-  "pages.settings.account.export_badge_all_wallets": "Працює в усіх гаманцях",
   "pages.settings.account.export_badge_intear_wallet_only": "Працює лише в Intear Wallet",
   "pages.settings.account.export_chevron_label": "Експорт до інших гаманців",
   "pages.settings.account.export_derivation_path_line": "Шлях деривації: {path}",

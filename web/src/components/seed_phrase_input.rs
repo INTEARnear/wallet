@@ -407,7 +407,7 @@ pub fn SeedPhraseInput(#[prop(into)] on_change: Callback<String>) -> impl IntoVi
                     {move || TranslationKey::ComponentsSeedPhraseInputWordCountLabel.format(&[])}
                 </span>
                 {WORD_COUNTS
-                    .into_iter()
+                    .iter()
                     .map(|&count| {
                         view! {
                             <button
