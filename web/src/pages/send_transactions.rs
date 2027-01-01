@@ -1111,8 +1111,24 @@ pub fn SendTransactions() -> impl IntoView {
         })
     });
 
+    let delegate_ttl = Memo::new(move |_| match request_data.read().as_ref()?.mode {
+        SendTransactionsMode::SignDelegateActionsExtended {
+            ttl_blocks: Some(ttl_blocks),
+        } => Some(Duration::from_millis(
+            (ESTIMATED_BLOCK_TIME.as_millis() as u64).saturating_mul(ttl_blocks),
+        )),
+        _ => None,
+    });
+
+    let has_long_delegate_ttl =
+        Memo::new(move |_| delegate_ttl().is_some_and(|ttl| ttl > LONG_DELEGATE_TTL_THRESHOLD));
+
     let should_autoconfirm = Memo::new(move |_| {
-        if has_dangerous_actions() || has_deposit() || has_signer_mismatch() {
+        if has_dangerous_actions()
+            || has_deposit()
+            || has_signer_mismatch()
+            || has_long_delegate_ttl()
+        {
             return false;
         }
 
@@ -1142,15 +1158,6 @@ pub fn SendTransactions() -> impl IntoView {
                 seen_receivers.values().any(|&count| count > 1)
             })
             .unwrap_or(false)
-    });
-
-    let has_long_delegate_ttl = Memo::new(move |_| {
-        matches!(
-            request_data.read().as_ref().map(|data| &data.mode),
-            Some(SendTransactionsMode::SignDelegateActionsExtended {
-                ttl_blocks: Some(ttl_blocks),
-            }) if ESTIMATED_BLOCK_TIME * (*ttl_blocks as u32) > LONG_DELEGATE_TTL_THRESHOLD
-        )
     });
 
     let has_high_gas_function_call = Memo::new(move |_| {
@@ -1629,16 +1636,7 @@ pub fn SendTransactions() -> impl IntoView {
                                                                         .format(&[("n", &total_minutes.to_string())])
                                                                 }
                                                             };
-                                                            let duration = request_data
-                                                                .read()
-                                                                .as_ref()
-                                                                .and_then(|data| match &data.mode {
-                                                                    SendTransactionsMode::SignDelegateActionsExtended {
-                                                                        ttl_blocks,
-                                                                    } => *ttl_blocks,
-                                                                    _ => None,
-                                                                })
-                                                                .map(|ttl_blocks| ESTIMATED_BLOCK_TIME * (ttl_blocks as u32))
+                                                            let duration = delegate_ttl()
                                                                 .map(duration_phrase)
                                                                 .unwrap_or_default();
                                                             TranslationKey::PagesSendTransactionsWarningLongDelegateTtl
